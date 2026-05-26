@@ -8,9 +8,14 @@ class TrashDetector:
         "cardboard": "paper",
         "paper": "paper",
         "glass": "glass",
-        "plastic": "plastic",
-        "plastic bottle": "plastic",
-        "plastic cup": "plastic",
+        "glass bottle": "glass",
+        "plastic": "plastic_metal",
+        "plastic bottle": "plastic_metal",
+        "plastic cup": "plastic_metal",
+        "metal": "plastic_metal",
+        "can": "plastic_metal", 
+        "aluminium wrap": "plastic_metal",
+        "aluminum wrap": "plastic_metal",
     }
 
     def __init__(self, model_path: str, confidence: float = 0.5) -> None:

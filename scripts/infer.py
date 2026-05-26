@@ -29,7 +29,7 @@ def main() -> None:
     )
     result = detector.predict(source=source, save=config.get("save_results", True))
     if result is not None:
-        execute_action(result)
+        execute_action(result, hardware_enabled=config.get("hardware_enabled", False))
 
 
 if __name__ == "__main__":

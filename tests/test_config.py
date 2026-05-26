@@ -11,4 +11,4 @@ from smart_bin.config import load_config
 
 def test_load_config_reads_yaml() -> None:
     config = load_config(Path("configs/default.yaml"))
-    assert config["model_path"] == "yolov8n.pt"
+    assert config["model_path"] == "models/best.pt"

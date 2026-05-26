@@ -3,3 +3,4 @@ confidence: 0.5
 device: "cpu"
 save_results: true
 output_dir: "runs/detect"
+hardware_enabled: false
