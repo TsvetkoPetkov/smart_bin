@@ -9,24 +9,24 @@ except ImportError:  # pragma: no cover - exercised only on systems without hard
 
 
 class ServoController:
-    """Control the bowl trap and flap servos through a PCA9685 board."""
+    """Control the tilting bowl and routing flaps through a PCA9685 board."""
 
     CHANNELS = {
-        "bowl_trap": 0,
-        "flap_1": 1,
-        "flap_2": 2,
-        "flap_3": 3,
+        "right_lower_flap": 0,
+        "left_lower_flap": 1,
+        "upper_main_flap": 2,
+        "dumping_bowl": 3,
     }
 
     FLAP_ANGLES = {
         "neutral": 90,
-        "left": 0,
-        "right": 180,
+        "left": 10,
+        "right": 160,
     }
 
     BOWL_ANGLES = {
-        "closed": 0,
-        "open": 180,
+        "horizontal": 50,
+        "dump": 20,
     }
 
     def __init__(
@@ -65,22 +65,22 @@ class ServoController:
         for flap_name, position in route.items():
             self.set_flap_position(flap_name, position)
 
-    def open_bowl_trap(self) -> None:
-        """Open the dumping cup so the item can enter the flap path."""
-        self._set_angle("bowl_trap", self.bowl_angles["open"])
+    def dump_bowl(self) -> None:
+        """Tilt the bowl into its dump position to release the item."""
+        self._set_angle("dumping_bowl", self.bowl_angles["dump"])
 
-    def close_bowl_trap(self) -> None:
-        """Close the dumping cup after the item has been released."""
-        self._set_angle("bowl_trap", self.bowl_angles["closed"])
+    def reset_bowl(self) -> None:
+        """Return the bowl to its horizontal waiting position."""
+        self._set_angle("dumping_bowl", self.bowl_angles["horizontal"])
 
     def reset_flaps(self) -> None:
         """Return all flaps to their neutral position."""
-        for flap_name in ("flap_1", "flap_2", "flap_3"):
+        for flap_name in ("right_lower_flap", "left_lower_flap", "upper_main_flap"):
             self.set_flap_position(flap_name, "neutral")
 
     def safe_shutdown(self) -> None:
         """Move the mechanism to a safe state and release control signals."""
         self.reset_flaps()
-        self.close_bowl_trap()
+        self.reset_bowl()
         for servo_name in self.channels:
             self._release_servo(servo_name)

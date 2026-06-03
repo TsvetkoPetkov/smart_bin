@@ -5,15 +5,38 @@ import time
 from smart_bin.hardware.servo_controller import ServoController
 
 ROUTE_MAPPING = {
-    "paper": {"flap_1": "left", "flap_2": "neutral", "flap_3": "left"},
-    "plastic_metal": {"flap_1": "left", "flap_2": "neutral", "flap_3": "right"},
-    "glass": {"flap_1": "right", "flap_2": "left", "flap_3": "neutral"},
-    "other": {"flap_1": "right", "flap_2": "right", "flap_3": "neutral"},
+    # TODO: Verify upper_main_flap left/right orientation on hardware.
+    # If the left and right halves are mirrored physically, swap upper_main_flap
+    # directions for all four routes after the first real servo test.
+    #
+    # TODO: Verify lower flap left/right orientation on hardware.
+    # If either lower flap is mounted in reverse, swap left/right for that flap's
+    # two destinations after the first real hardware routing test.
+    "plastic_metal": {
+        "upper_main_flap": "left",
+        "left_lower_flap": "left",
+        "right_lower_flap": "neutral",
+    },
+    "glass": {
+        "upper_main_flap": "left",
+        "left_lower_flap": "right",
+        "right_lower_flap": "neutral",
+    },
+    "paper": {
+        "upper_main_flap": "right",
+        "left_lower_flap": "neutral",
+        "right_lower_flap": "left",
+    },
+    "other": {
+        "upper_main_flap": "right",
+        "left_lower_flap": "neutral",
+        "right_lower_flap": "right",
+    },
 }
 
 FLAP_SETTLE_DELAY_SECONDS = 0.7
 ITEM_DROP_DELAY_SECONDS = 1.2
-BOWL_CLOSE_DELAY_SECONDS = 0.5
+BOWL_RESET_DELAY_SECONDS = 0.5
 
 
 def category_to_route(category: str) -> dict[str, str]:
@@ -25,10 +48,11 @@ def category_to_route(category: str) -> dict[str, str]:
 def _print_route(route: dict[str, str]) -> None:
     print(
         "Flap positions: "
-        f"flap_1={route['flap_1']}, "
-        f"flap_2={route['flap_2']}, "
-        f"flap_3={route['flap_3']}"
+        f"upper_main_flap={route['upper_main_flap']}, "
+        f"left_lower_flap={route['left_lower_flap']}, "
+        f"right_lower_flap={route['right_lower_flap']}"
     )
+    print("Dumping bowl sequence: dumping_bowl=horizontal -> dump -> horizontal")
 
 
 def reset_flaps(controller: ServoController | None = None) -> None:
@@ -39,20 +63,20 @@ def reset_flaps(controller: ServoController | None = None) -> None:
     controller.reset_flaps()
 
 
-def open_bowl_trap(controller: ServoController | None = None) -> None:
-    """Open the top bowl trap to release the item into the flap system."""
+def dump_bowl(controller: ServoController | None = None) -> None:
+    """Tilt the bowl into the dump position to release the item into the flap path."""
     if controller is None:
-        print("Opening the top bowl trap.")
+        print("Tilting the bowl to the dump position.")
         return
-    controller.open_bowl_trap()
+    controller.dump_bowl()
 
 
-def close_bowl_trap(controller: ServoController | None = None) -> None:
-    """Close the top bowl trap after the item has been released."""
+def reset_bowl(controller: ServoController | None = None) -> None:
+    """Return the bowl to its horizontal waiting position after the item is released."""
     if controller is None:
-        print("Closing the top bowl trap.")
+        print("Returning the bowl to the horizontal position.")
         return
-    controller.close_bowl_trap()
+    controller.reset_bowl()
 
 
 def execute_action(
@@ -73,20 +97,20 @@ def execute_action(
         print("Simulation mode: preparing flap route.")
         print("Move flaps to the requested positions.")
         print(f"Wait {FLAP_SETTLE_DELAY_SECONDS:.1f}s for flaps to settle.")
-        open_bowl_trap()
+        dump_bowl()
         print(f"Wait {ITEM_DROP_DELAY_SECONDS:.1f}s for item drop.")
-        close_bowl_trap()
-        print(f"Wait {BOWL_CLOSE_DELAY_SECONDS:.1f}s after bowl closure.")
+        reset_bowl()
+        print(f"Wait {BOWL_RESET_DELAY_SECONDS:.1f}s after bowl reset.")
         reset_flaps()
         return
 
     try:
         active_controller.set_route(route)
         time.sleep(FLAP_SETTLE_DELAY_SECONDS)
-        active_controller.open_bowl_trap()
+        active_controller.dump_bowl()
         time.sleep(ITEM_DROP_DELAY_SECONDS)
-        active_controller.close_bowl_trap()
-        time.sleep(BOWL_CLOSE_DELAY_SECONDS)
+        active_controller.reset_bowl()
+        time.sleep(BOWL_RESET_DELAY_SECONDS)
         active_controller.reset_flaps()
     except Exception:
         active_controller.safe_shutdown()
