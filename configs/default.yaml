@@ -3,4 +3,11 @@ confidence: 0.5
 device: "cpu"
 save_results: true
 output_dir: "runs/detect"
-hardware_enabled: false
+hardware_enabled: true
+sensor_enabled: true
+sensor:
+  trigger_pin: 23
+  echo_pin: 24
+  trigger_distance_cm: 12
+  timeout_seconds: 0.03
+  measurement_interval_seconds: 0.2

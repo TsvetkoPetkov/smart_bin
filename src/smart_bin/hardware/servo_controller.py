@@ -20,8 +20,8 @@ class ServoController:
 
     FLAP_ANGLES = {
         "neutral": 90,
-        "left": 10,
-        "right": 160,
+        "left": 160,
+        "right": 10,
     }
 
     BOWL_ANGLES = {
