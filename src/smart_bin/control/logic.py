@@ -83,6 +83,7 @@ def execute_action(
     category: str,
     hardware_enabled: bool = False,
     controller: ServoController | None = None,
+    item_drop_delay_seconds: float = ITEM_DROP_DELAY_SECONDS,
 ) -> None:
     """Execute the routing sequence for the detected category."""
     route = category_to_route(category)
@@ -98,7 +99,7 @@ def execute_action(
         print("Move flaps to the requested positions.")
         print(f"Wait {FLAP_SETTLE_DELAY_SECONDS:.1f}s for flaps to settle.")
         dump_bowl()
-        print(f"Wait {ITEM_DROP_DELAY_SECONDS:.1f}s for item drop.")
+        print(f"Wait {item_drop_delay_seconds:.1f}s for item drop.")
         reset_bowl()
         print(f"Wait {BOWL_RESET_DELAY_SECONDS:.1f}s after bowl reset.")
         reset_flaps()
@@ -108,7 +109,7 @@ def execute_action(
         active_controller.set_route(route)
         time.sleep(FLAP_SETTLE_DELAY_SECONDS)
         active_controller.dump_bowl()
-        time.sleep(ITEM_DROP_DELAY_SECONDS)
+        time.sleep(item_drop_delay_seconds)
         active_controller.reset_bowl()
         time.sleep(BOWL_RESET_DELAY_SECONDS)
         active_controller.reset_flaps()

@@ -8,6 +8,13 @@ sensor_enabled: true
 sensor:
   trigger_pin: 23
   echo_pin: 24
-  trigger_distance_cm: 12
+  trigger_distance_cm: 15
   timeout_seconds: 0.03
   measurement_interval_seconds: 0.2
+camera:
+  capture_command: "rpicam-still"
+  capture_output_path: "data/captures/latest.jpg"
+  capture_timeout_seconds: 5
+  stabilization_delay_seconds: 0.5
+routing:
+  item_drop_delay_seconds: 2.0
