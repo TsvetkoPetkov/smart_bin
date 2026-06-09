@@ -5,17 +5,10 @@ class TrashDetector:
     """Thin wrapper around an Ultralytics YOLO model."""
 
     CLASS_CATEGORY_MAP = {
-        "cardboard": "paper",
-        "paper": "paper",
+        "food_waste": "other",
         "glass": "glass",
-        "glass bottle": "glass",
-        "plastic": "plastic_metal",
-        "plastic bottle": "plastic_metal",
-        "plastic cup": "plastic_metal",
-        "metal": "plastic_metal",
-        "can": "plastic_metal", 
-        "aluminium wrap": "plastic_metal",
-        "aluminum wrap": "plastic_metal",
+        "paper": "paper",
+        "plastic_metal": "plastic_metal",
     }
 
     def __init__(self, model_path: str, confidence: float = 0.5) -> None:
