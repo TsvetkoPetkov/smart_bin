@@ -20,8 +20,8 @@ class TrashDetector:
         """Map a model class name to one of the hardware-facing categories."""
         return self.CLASS_CATEGORY_MAP.get(class_name.strip().lower(), "other")
 
-    def predict(self, source: str | int, save: bool = True):
-        """Run inference and return the mapped category for the top detection."""
+    def predict_details(self, source: str | int, save: bool = True) -> dict[str, str | float] | None:
+        """Run inference and return details for the top detection."""
         results = self.model.predict(source=source, conf=self.confidence, save=save)
 
         top_raw_class = None
@@ -55,7 +55,18 @@ class TrashDetector:
 
         final_category = self._map_class_to_category(top_raw_class)
         print(f"Final decision: {top_raw_class} -> {final_category}")
-        return final_category
+        return {
+            "raw_class": top_raw_class,
+            "final_category": final_category,
+            "confidence": top_confidence,
+        }
+
+    def predict(self, source: str | int, save: bool = True):
+        """Run inference and return the mapped category for the top detection."""
+        details = self.predict_details(source=source, save=save)
+        if details is None:
+            return None
+        return details["final_category"]
 
     def export(self, export_format: str = "onnx"):
         """Export the loaded model for deployment."""

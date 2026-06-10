@@ -18,3 +18,11 @@ camera:
   stabilization_delay_seconds: 0.5
 routing:
   item_drop_delay_seconds: 2.0
+database:
+  path: "data/smart_bin_stats.db"
+system_state:
+  path: "data/system_state.json"
+web:
+  host: "127.0.0.1"
+  port: 5000
+  debug: false

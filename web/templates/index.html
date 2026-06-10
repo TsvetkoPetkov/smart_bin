@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Smart AI Bin Control Panel</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <div class="page-shell">
+    <header class="hero">
+      <div>
+        <p class="eyebrow">Smart Waste Sorting System</p>
+        <h1>Smart AI Bin</h1>
+        <p class="subtitle">
+          Local control panel for the Raspberry Pi prototype, automatic workflow status,
+          and latest AI sorting information.
+        </p>
+      </div>
+      <a class="button button-secondary" href="{{ url_for('dashboard') }}">Open Statistics Dashboard</a>
+    </header>
+
+    <main class="grid">
+      <section class="card">
+        <div class="card-header">
+          <h2>System Status</h2>
+          <span class="status-pill status-{{ state.status|default('stopped') }}">
+            {{ state.status|default('stopped') }}
+          </span>
+        </div>
+        <div class="metric-list">
+          <div class="metric-row">
+            <span>Automatic mode</span>
+            <strong>{{ "running" if state.automatic_mode else "stopped" }}</strong>
+          </div>
+          <div class="metric-row">
+            <span>Last action</span>
+            <strong>{{ state.last_action or "No actions recorded yet" }}</strong>
+          </div>
+          <div class="metric-row">
+            <span>Last updated</span>
+            <strong>{{ state.last_updated or "No updates yet" }}</strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>Latest Detection</h2>
+        </div>
+        <div class="metric-list">
+          <div class="metric-row">
+            <span>YOLO class</span>
+            <strong>{{ state.last_detected_class or "No detection yet" }}</strong>
+          </div>
+          <div class="metric-row">
+            <span>Final category</span>
+            <strong>{{ state.last_final_category or "No category yet" }}</strong>
+          </div>
+          <div class="metric-row">
+            <span>Confidence</span>
+            <strong>
+              {% if state.last_confidence is not none %}
+              {{ "%.2f"|format(state.last_confidence) }}
+              {% else %}
+              No confidence yet
+              {% endif %}
+            </strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="card card-wide">
+        <div class="card-header">
+          <h2>Automatic Mode Control</h2>
+        </div>
+        <p class="card-copy">
+          The web panel only updates system state for now. The existing automatic workflow
+          remains the source of truth for real detection and routing execution.
+        </p>
+        <div class="button-row">
+          <form action="{{ url_for('start_automatic_mode') }}" method="post">
+            <button class="button" type="submit">Start Automatic Mode</button>
+          </form>
+          <form action="{{ url_for('stop_automatic_mode') }}" method="post">
+            <button class="button button-danger" type="submit">Stop Automatic Mode</button>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

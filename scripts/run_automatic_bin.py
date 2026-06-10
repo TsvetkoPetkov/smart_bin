@@ -2,6 +2,7 @@ import shlex
 import subprocess
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -14,6 +15,8 @@ from smart_bin.control.logic import execute_action
 from smart_bin.detection.detector import TrashDetector
 from smart_bin.hardware.distance_sensor import DistanceSensor
 from smart_bin.hardware.servo_controller import ServoController
+from smart_bin.storage.stats_db import initialize_database, record_sorting_event
+from smart_bin.storage.system_state import ensure_state_file, update_system_state
 
 
 def capture_image(camera_config: dict) -> Path:
@@ -56,11 +59,21 @@ def wait_for_object_to_clear(sensor: DistanceSensor, threshold_cm: float, interv
         time.sleep(interval_seconds)
 
 
+def event_timestamp() -> str:
+    """Return a consistent timestamp string for logged sorting events."""
+    return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
+
+
 def main() -> None:
     config = load_config(Path("configs/default.yaml"))
     sensor_config = config["sensor"]
     camera_config = config["camera"]
     routing_config = config.get("routing", {})
+    database_path = PROJECT_ROOT / config.get("database", {}).get("path", "data/smart_bin_stats.db")
+    state_path = PROJECT_ROOT / config.get("system_state", {}).get("path", "data/system_state.json")
+
+    initialize_database(database_path)
+    ensure_state_file(state_path)
 
     sensor = DistanceSensor(
         trigger_pin=sensor_config["trigger_pin"],
@@ -78,6 +91,12 @@ def main() -> None:
     stabilization_delay_seconds = float(camera_config.get("stabilization_delay_seconds", 0.5))
     item_drop_delay_seconds = float(routing_config.get("item_drop_delay_seconds", 2.0))
 
+    update_system_state(
+        state_path,
+        automatic_mode=True,
+        status="running",
+        last_action="Automatic workflow started",
+    )
     print("Waiting for object...")
 
     try:
@@ -94,32 +113,86 @@ def main() -> None:
                 continue
 
             print(f"Object detected at {distance_cm:.1f} cm")
+            update_system_state(
+                state_path,
+                automatic_mode=True,
+                status="processing",
+                last_action=f"Object detected at {distance_cm:.1f} cm",
+            )
             time.sleep(stabilization_delay_seconds)
 
             print("Capturing image...")
             image_path = capture_image(camera_config)
+            update_system_state(
+                state_path,
+                automatic_mode=True,
+                status="capturing",
+                last_action=f"Captured image: {image_path.name}",
+            )
 
             print("Running YOLO...")
-            result = detector.predict(source=str(image_path), save=config.get("save_results", True))
+            detection = detector.predict_details(source=str(image_path), save=config.get("save_results", True))
 
-            if result is not None:
-                print(f"Final decision: {result}")
+            if detection is not None:
+                final_category = str(detection["final_category"])
+                raw_class = str(detection["raw_class"])
+                confidence = float(detection["confidence"])
+                print(f"Final decision: {final_category}")
                 print("Executing route...")
-                execute_action(
-                    result,
-                    hardware_enabled=config.get("hardware_enabled", False),
-                    controller=controller,
-                    item_drop_delay_seconds=item_drop_delay_seconds,
-                )
+
+                routed_successfully = False
+                try:
+                    execute_action(
+                        final_category,
+                        hardware_enabled=config.get("hardware_enabled", False),
+                        controller=controller,
+                        item_drop_delay_seconds=item_drop_delay_seconds,
+                    )
+                    routed_successfully = True
+                    update_system_state(
+                        state_path,
+                        automatic_mode=True,
+                        status="running",
+                        last_detected_class=raw_class,
+                        last_final_category=final_category,
+                        last_confidence=confidence,
+                        last_action=f"Sorted item to {final_category}",
+                    )
+                finally:
+                    record_sorting_event(
+                        database_path,
+                        timestamp=event_timestamp(),
+                        raw_yolo_class=raw_class,
+                        final_category=final_category,
+                        confidence=confidence,
+                        routed_successfully=routed_successfully,
+                        image_path=str(image_path),
+                    )
             else:
                 print("Final decision: no detection")
+                update_system_state(
+                    state_path,
+                    automatic_mode=True,
+                    status="running",
+                    last_detected_class=None,
+                    last_final_category=None,
+                    last_confidence=None,
+                    last_action="No detection for captured image",
+                )
 
+            # TODO: Also honor automatic_mode from system_state.json to stop the loop remotely.
             wait_for_object_to_clear(sensor, threshold_cm, interval_seconds)
             print("Ready for next object")
             print("Waiting for object...")
     except KeyboardInterrupt:
         print("Stopping automatic smart bin loop.")
     finally:
+        update_system_state(
+            state_path,
+            automatic_mode=False,
+            status="stopped",
+            last_action="Automatic workflow stopped",
+        )
         sensor.cleanup()
         if controller is not None:
             controller.safe_shutdown()

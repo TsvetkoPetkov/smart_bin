@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Smart AI Bin Dashboard</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <div class="page-shell">
+    <header class="hero">
+      <div>
+        <p class="eyebrow">Statistics Dashboard</p>
+        <h1>Sorting Overview</h1>
+        <p class="subtitle">
+          Local SQLite statistics for recent waste sorting events and category distribution.
+        </p>
+      </div>
+      <a class="button button-secondary" href="{{ url_for('index') }}">Back to Control Panel</a>
+    </header>
+
+    <main class="dashboard-layout">
+      <section class="stats-grid">
+        <article class="card stat-card">
+          <span class="stat-label">Total Sorted Items</span>
+          <strong class="stat-value">{{ stats.total_items }}</strong>
+        </article>
+        <article class="card stat-card">
+          <span class="stat-label">Average Confidence</span>
+          <strong class="stat-value">
+            {% if stats.average_confidence is not none %}
+            {{ "%.2f"|format(stats.average_confidence) }}
+            {% else %}
+            N/A
+            {% endif %}
+          </strong>
+        </article>
+        <article class="card stat-card">
+          <span class="stat-label">Successful Routes</span>
+          <strong class="stat-value">{{ stats.routed_successes }}</strong>
+        </article>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>Category Distribution</h2>
+        </div>
+        <div class="progress-list">
+          {% for category, count in stats.category_counts.items() %}
+          <div class="progress-item">
+            <div class="progress-header">
+              <span>{{ category }}</span>
+              <strong>{{ count }}</strong>
+            </div>
+            <div class="progress-track">
+              <div
+                class="progress-bar"
+                style="width: {{ '%.2f'|format(stats.category_percentages[category]) }}%;"
+              ></div>
+            </div>
+            <span class="progress-caption">
+              {{ "%.1f"|format(stats.category_percentages[category]) }}%
+            </span>
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>Recent Sorting Events</h2>
+        </div>
+        {% if recent_events %}
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Timestamp</th>
+                <th>YOLO Class</th>
+                <th>Final Category</th>
+                <th>Confidence</th>
+                <th>Routed</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for event in recent_events %}
+              <tr>
+                <td>{{ event.timestamp }}</td>
+                <td>{{ event.raw_yolo_class or "N/A" }}</td>
+                <td>{{ event.final_category }}</td>
+                <td>
+                  {% if event.confidence is not none %}
+                  {{ "%.2f"|format(event.confidence) }}
+                  {% else %}
+                  N/A
+                  {% endif %}
+                </td>
+                <td>{{ "yes" if event.routed_successfully else "no" }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <p class="empty-state">
+          No sorting events recorded yet. The dashboard will populate after the automatic workflow stores events.
+        </p>
+        {% endif %}
+      </section>
+    </main>
+  </div>
+</body>
+</html>
