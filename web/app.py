@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+from datetime import datetime
 from pathlib import Path
 
 from flask import Flask, redirect, render_template, url_for
@@ -13,6 +14,37 @@ if str(SRC_DIR) not in sys.path:
 from smart_bin.config import load_config
 from smart_bin.storage.stats_db import get_summary_stats, initialize_database, list_recent_events
 from smart_bin.storage.system_state import ensure_state_file, load_system_state, update_system_state
+
+
+DISPLAY_CATEGORY_LABELS = {
+    "paper": "Paper",
+    "plastic_metal": "Plastic & Metal",
+    "glass": "Glass",
+    "other": "Other",
+    "food_waste": "Food waste",
+}
+
+
+def display_label(value: str | None) -> str:
+    """Return a friendly display label for category or class text."""
+    if value is None:
+        return "N/A"
+
+    normalized = value.strip().lower()
+    return DISPLAY_CATEGORY_LABELS.get(normalized, value.replace("_", " ").title())
+
+
+def format_timestamp(value: str | None) -> str:
+    """Render ISO timestamps in a more readable format without changing storage."""
+    if not value:
+        return "No updates yet"
+
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError:
+        return value
+
+    return parsed.strftime("%d %b %Y, %H:%M:%S")
 
 
 def create_app() -> Flask:
@@ -29,10 +61,19 @@ def create_app() -> Flask:
     initialize_database(database_path)
     ensure_state_file(state_path)
 
+    @app.context_processor
+    def inject_navigation() -> dict:
+        state = load_system_state(state_path)
+        return {
+            "sidebar_state": state,
+            "display_label": display_label,
+            "format_timestamp": format_timestamp,
+        }
+
     @app.route("/")
     def index():
         state = load_system_state(state_path)
-        return render_template("index.html", state=state)
+        return render_template("index.html", state=state, current_page="control")
 
     @app.post("/control/start")
     def start_automatic_mode():
@@ -60,10 +101,19 @@ def create_app() -> Flask:
     def dashboard():
         stats = get_summary_stats(database_path)
         recent_events = list_recent_events(database_path, limit=12)
+        state = load_system_state(state_path)
+        chart_categories = ("paper", "plastic_metal", "glass", "other")
+        chart_data = {
+            "labels": [display_label(category) for category in chart_categories],
+            "counts": [stats["category_counts"].get(category, 0) for category in chart_categories],
+        }
         return render_template(
             "dashboard.html",
             stats=stats,
             recent_events=recent_events,
+            state=state,
+            chart_data=chart_data,
+            current_page="dashboard",
         )
 
     return app

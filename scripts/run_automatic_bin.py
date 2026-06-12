@@ -1,4 +1,5 @@
 import shlex
+import shutil
 import subprocess
 import sys
 import time
@@ -20,9 +21,13 @@ from smart_bin.storage.system_state import ensure_state_file, update_system_stat
 
 
 def capture_image(camera_config: dict) -> Path:
-    """Capture a single image using rpicam-still."""
-    output_path = Path(camera_config["capture_output_path"])
-    output_path.parent.mkdir(parents=True, exist_ok=True)
+    """Capture a single image using rpicam-still and preserve it for later inspection."""
+    latest_output_path = Path(camera_config["capture_output_path"])
+    capture_dir = latest_output_path.parent
+    capture_dir.mkdir(parents=True, exist_ok=True)
+
+    timestamp_label = datetime.now().strftime("%Y%m%d_%H%M%S")
+    output_path = capture_dir / f"auto_{timestamp_label}.jpg"
 
     capture_command = shlex.split(camera_config["capture_command"])
     capture_timeout_seconds = float(camera_config.get("capture_timeout_seconds", 5))
@@ -40,6 +45,13 @@ def capture_image(camera_config: dict) -> Path:
         check=True,
         timeout=capture_timeout_seconds + 1.0,
     )
+
+    try:
+        if output_path != latest_output_path:
+            shutil.copy2(output_path, latest_output_path)
+    except OSError as error:
+        print(f"Warning: failed to update latest capture image: {error}")
+
     return output_path
 
 
@@ -88,6 +100,7 @@ def main() -> None:
 
     threshold_cm = float(sensor_config["trigger_distance_cm"])
     interval_seconds = float(sensor_config.get("measurement_interval_seconds", 0.2))
+    pre_capture_delay_seconds = float(camera_config.get("pre_capture_delay_seconds", 1.5))
     stabilization_delay_seconds = float(camera_config.get("stabilization_delay_seconds", 0.5))
     item_drop_delay_seconds = float(routing_config.get("item_drop_delay_seconds", 2.0))
 
@@ -119,10 +132,30 @@ def main() -> None:
                 status="processing",
                 last_action=f"Object detected at {distance_cm:.1f} cm",
             )
+
+            print(f"Waiting {pre_capture_delay_seconds:.1f}s before capture so the item can settle.")
+            time.sleep(pre_capture_delay_seconds)
+
+            print(f"Applying camera stabilization delay: {stabilization_delay_seconds:.1f}s")
             time.sleep(stabilization_delay_seconds)
 
             print("Capturing image...")
-            image_path = capture_image(camera_config)
+            try:
+                image_path = capture_image(camera_config)
+            except (OSError, subprocess.SubprocessError) as error:
+                print(f"Capture failed: {error}")
+                update_system_state(
+                    state_path,
+                    automatic_mode=True,
+                    status="running",
+                    last_action=f"Capture failed: {error}",
+                )
+                wait_for_object_to_clear(sensor, threshold_cm, interval_seconds)
+                print("Ready for next object")
+                print("Waiting for object...")
+                continue
+
+            print(f"Using image for inference: {image_path}")
             update_system_state(
                 state_path,
                 automatic_mode=True,
@@ -137,6 +170,12 @@ def main() -> None:
                 final_category = str(detection["final_category"])
                 raw_class = str(detection["raw_class"])
                 confidence = float(detection["confidence"])
+                warning_message = None
+                if raw_class.strip().lower() == "food_waste":
+                    warning_message = (
+                        "Food waste detected. This item is not suitable for the recyclable "
+                        "compartments and was routed to Other."
+                    )
                 print(f"Final decision: {final_category}")
                 print("Executing route...")
 
@@ -156,6 +195,7 @@ def main() -> None:
                         last_detected_class=raw_class,
                         last_final_category=final_category,
                         last_confidence=confidence,
+                        last_warning=warning_message,
                         last_action=f"Sorted item to {final_category}",
                     )
                 finally:
@@ -177,6 +217,7 @@ def main() -> None:
                     last_detected_class=None,
                     last_final_category=None,
                     last_confidence=None,
+                    last_warning=None,
                     last_action="No detection for captured image",
                 )
 

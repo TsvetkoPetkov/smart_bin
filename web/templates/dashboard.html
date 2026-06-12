@@ -1,17 +1,17 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Smart AI Bin Dashboard</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-</head>
-<body>
+{% extends "base.html" %}
+
+{% block title %}Smart AI Bin Dashboard{% endblock %}
+
+{% block head_extra %}
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% endblock %}
+
+{% block content %}
   <div class="page-shell">
     <header class="hero">
       <div>
         <p class="eyebrow">Statistics Dashboard</p>
-        <h1>Sorting Overview</h1>
+        <h2 class="page-title">Sorting Overview</h2>
         <p class="subtitle">
           Local SQLite statistics for recent waste sorting events and category distribution.
         </p>
@@ -20,10 +20,16 @@
     </header>
 
     <main class="dashboard-layout">
-      <section class="stats-grid">
+      <section class="stats-grid stats-grid-four">
         <article class="card stat-card">
           <span class="stat-label">Total Sorted Items</span>
           <strong class="stat-value">{{ stats.total_items }}</strong>
+          <span class="stat-caption">All recorded events</span>
+        </article>
+        <article class="card stat-card">
+          <span class="stat-label">Successful Routes</span>
+          <strong class="stat-value">{{ stats.routed_successes }}</strong>
+          <span class="stat-caption">Completed sorting actions</span>
         </article>
         <article class="card stat-card">
           <span class="stat-label">Average Confidence</span>
@@ -34,41 +40,86 @@
             N/A
             {% endif %}
           </strong>
+          <span class="stat-caption">Across detected events</span>
         </article>
         <article class="card stat-card">
-          <span class="stat-label">Successful Routes</span>
-          <strong class="stat-value">{{ stats.routed_successes }}</strong>
+          <span class="stat-label">Current Mode</span>
+          <strong class="stat-value">{{ "Active" if state.automatic_mode else "Stopped" }}</strong>
+          <span class="stat-caption">Based on local control state</span>
         </article>
       </section>
 
-      <section class="card">
-        <div class="card-header">
-          <h2>Category Distribution</h2>
-        </div>
-        <div class="progress-list">
-          {% for category, count in stats.category_counts.items() %}
-          <div class="progress-item">
-            <div class="progress-header">
-              <span>{{ category }}</span>
+      <div class="dashboard-split">
+        <section class="card">
+          <div class="card-header">
+            <div class="card-heading">
+              <span class="card-badge card-badge-blue">◔</span>
+              <div>
+                <h3>Category Distribution</h3>
+                <p class="card-meta">Current distribution of routed waste categories.</p>
+              </div>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="categoryDoughnutChart" aria-label="Category distribution doughnut chart"></canvas>
+          </div>
+          <div class="progress-list">
+            {% for category, count in stats.category_counts.items() %}
+            <div class="progress-item">
+              <div class="progress-header">
+                <span>{{ display_label(category) }}</span>
+                <strong>{{ count }}</strong>
+              </div>
+              <div class="progress-track">
+                <div
+                  class="progress-bar"
+                  style="width: {{ '%.2f'|format(stats.category_percentages[category]) }}%;"
+                ></div>
+              </div>
+              <span class="progress-caption">
+                {{ "%.1f"|format(stats.category_percentages[category]) }}%
+              </span>
+            </div>
+            {% endfor %}
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <div class="card-heading">
+              <span class="card-badge card-badge-green">∿</span>
+              <div>
+                <h3>Items by Category</h3>
+                <p class="card-meta">At-a-glance count summary for the current dataset.</p>
+              </div>
+            </div>
+          </div>
+          <div class="chart-wrap chart-wrap-bar">
+            <canvas id="categoryBarChart" aria-label="Category count bar chart"></canvas>
+          </div>
+          <div class="mini-stat-list">
+            {% for category, count in stats.category_counts.items() %}
+            <div class="mini-stat-row">
+              <span>{{ display_label(category) }}</span>
+              <div class="mini-stat-bar-wrap">
+                <div class="mini-stat-bar" style="width: {{ '%.2f'|format(stats.category_percentages[category]) }}%;"></div>
+              </div>
               <strong>{{ count }}</strong>
             </div>
-            <div class="progress-track">
-              <div
-                class="progress-bar"
-                style="width: {{ '%.2f'|format(stats.category_percentages[category]) }}%;"
-              ></div>
-            </div>
-            <span class="progress-caption">
-              {{ "%.1f"|format(stats.category_percentages[category]) }}%
-            </span>
+            {% endfor %}
           </div>
-          {% endfor %}
-        </div>
-      </section>
+        </section>
+      </div>
 
       <section class="card">
         <div class="card-header">
-          <h2>Recent Sorting Events</h2>
+          <div class="card-heading">
+            <span class="card-badge card-badge-purple">≣</span>
+            <div>
+              <h3>Recent Sorting Events</h3>
+              <p class="card-meta">Latest stored classification and routing results.</p>
+            </div>
+          </div>
         </div>
         {% if recent_events %}
         <div class="table-wrap">
@@ -85,9 +136,9 @@
             <tbody>
               {% for event in recent_events %}
               <tr>
-                <td>{{ event.timestamp }}</td>
-                <td>{{ event.raw_yolo_class or "N/A" }}</td>
-                <td>{{ event.final_category }}</td>
+                <td>{{ format_timestamp(event.timestamp) }}</td>
+                <td>{{ display_label(event.raw_yolo_class) if event.raw_yolo_class else "N/A" }}</td>
+                <td>{{ display_label(event.final_category) }}</td>
                 <td>
                   {% if event.confidence is not none %}
                   {{ "%.2f"|format(event.confidence) }}
@@ -95,7 +146,11 @@
                   N/A
                   {% endif %}
                 </td>
-                <td>{{ "yes" if event.routed_successfully else "no" }}</td>
+                <td>
+                  <span class="table-pill {% if event.routed_successfully %}table-pill-success{% else %}table-pill-muted{% endif %}">
+                    {{ "Yes" if event.routed_successfully else "No" }}
+                  </span>
+                </td>
               </tr>
               {% endfor %}
             </tbody>
@@ -109,5 +164,108 @@
       </section>
     </main>
   </div>
-</body>
-</html>
+  <script>
+    const categoryChartData = {{ chart_data|tojson }};
+    const hasChartValues = categoryChartData.counts.some((value) => value > 0);
+    const chartTextColor = "#dbeafe";
+    const chartGridColor = "rgba(125, 146, 194, 0.16)";
+    const categoryColors = ["#3b82f6", "#22c55e", "#8b5cf6", "#f59e0b"];
+
+    const doughnutCanvas = document.getElementById("categoryDoughnutChart");
+    if (doughnutCanvas) {
+      new Chart(doughnutCanvas, {
+        type: "doughnut",
+        data: {
+          labels: categoryChartData.labels,
+          datasets: [{
+            data: hasChartValues ? categoryChartData.counts : [1, 1, 1, 1],
+            backgroundColor: hasChartValues
+              ? categoryColors
+              : ["rgba(148, 163, 184, 0.28)", "rgba(148, 163, 184, 0.22)", "rgba(148, 163, 184, 0.18)", "rgba(148, 163, 184, 0.14)"],
+            borderWidth: 0,
+            hoverOffset: 6,
+          }],
+        },
+        options: {
+          maintainAspectRatio: false,
+          cutout: "68%",
+          plugins: {
+            legend: {
+              position: "bottom",
+              labels: {
+                color: chartTextColor,
+                boxWidth: 10,
+                usePointStyle: true,
+                pointStyle: "circle",
+                padding: 18,
+              },
+            },
+            tooltip: {
+              callbacks: {
+                label: function(context) {
+                  const value = categoryChartData.counts[context.dataIndex];
+                  return hasChartValues
+                    ? `${context.label}: ${value}`
+                    : `${context.label}: 0`;
+                },
+              },
+            },
+          },
+        },
+      });
+    }
+
+    const barCanvas = document.getElementById("categoryBarChart");
+    if (barCanvas) {
+      new Chart(barCanvas, {
+        type: "bar",
+        data: {
+          labels: categoryChartData.labels,
+          datasets: [{
+            label: "Items",
+            data: categoryChartData.counts,
+            backgroundColor: categoryColors,
+            borderRadius: 12,
+            borderSkipped: false,
+            maxBarThickness: 42,
+          }],
+        },
+        options: {
+          maintainAspectRatio: false,
+          scales: {
+            x: {
+              ticks: {
+                color: chartTextColor,
+              },
+              grid: {
+                display: false,
+              },
+            },
+            y: {
+              beginAtZero: true,
+              ticks: {
+                color: chartTextColor,
+                precision: 0,
+              },
+              grid: {
+                color: chartGridColor,
+              },
+            },
+          },
+          plugins: {
+            legend: {
+              display: false,
+            },
+            tooltip: {
+              callbacks: {
+                label: function(context) {
+                  return `Items: ${context.raw}`;
+                },
+              },
+            },
+          },
+        },
+      });
+    }
+  </script>
+{% endblock %}

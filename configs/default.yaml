@@ -15,6 +15,7 @@ camera:
   capture_command: "rpicam-still"
   capture_output_path: "data/captures/latest.jpg"
   capture_timeout_seconds: 5
+  pre_capture_delay_seconds: 1.5
   stabilization_delay_seconds: 0.5
 routing:
   item_drop_delay_seconds: 2.0

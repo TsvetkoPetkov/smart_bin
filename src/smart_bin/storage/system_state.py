@@ -11,6 +11,7 @@ DEFAULT_STATE = {
     "last_detected_class": None,
     "last_final_category": None,
     "last_confidence": None,
+    "last_warning": None,
     "last_action": "System initialized",
     "last_updated": None,
 }
