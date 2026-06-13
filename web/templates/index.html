@@ -6,41 +6,41 @@
   <div class="page-shell">
     <header class="hero">
       <div>
-        <p class="eyebrow">Welcome back!</p>
-        <h2 class="page-title">Smart AI Bin Control Panel</h2>
+        <p class="eyebrow">Control Panel</p>
+        <h2 class="page-title">Smart AI Bin</h2>
         <p class="subtitle">
-          Monitor system status, automatic workflow, and latest AI sorting information.
+          Monitor system status, the automatic sorting workflow, and the latest AI classification from the physical prototype.
         </p>
       </div>
-      <a class="button button-secondary" href="{{ url_for('dashboard') }}">Open Statistics Dashboard</a>
+      <a class="button button-secondary" href="{{ url_for('dashboard') }}">Statistics Dashboard</a>
     </header>
 
-    <main class="control-layout">
+    <main class="control-layout control-layout-three">
       <section class="card info-card">
         <div class="card-header">
           <div class="card-heading">
-            <span class="card-badge card-badge-blue">◫</span>
             <div>
+              <p class="card-label">Workflow</p>
               <h3>System Status</h3>
-              <p class="card-meta">Current workflow state and last activity.</p>
             </div>
           </div>
-          <span class="status-pill status-{{ state.status|default('stopped') }}">
-            {{ state.status|default('stopped') }}
-          </span>
+          <div class="status-inline">
+            <span class="status-dot {% if state.status in ('running', 'processing', 'capturing') %}is-live{% endif %}"></span>
+            <span class="status-inline-label value-mono">{{ state.status|default('stopped')|upper }}</span>
+          </div>
         </div>
         <div class="metric-list">
           <div class="metric-row">
             <span>Automatic mode</span>
-            <strong>{{ "Running" if state.automatic_mode else "Stopped" }}</strong>
+            <strong class="value-mono">{{ "Running" if state.automatic_mode else "Stopped" }}</strong>
           </div>
           <div class="metric-row">
             <span>Last action</span>
-            <strong>{{ state.last_action or "No actions recorded yet" }}</strong>
+            <strong class="value-mono">{{ state.last_action or "No actions recorded yet" }}</strong>
           </div>
           <div class="metric-row">
             <span>Last updated</span>
-            <strong>{{ format_timestamp(state.last_updated) }}</strong>
+            <strong class="value-mono">{{ format_timestamp(state.last_updated) }}</strong>
           </div>
         </div>
       </section>
@@ -48,25 +48,24 @@
       <section class="card info-card">
         <div class="card-header">
           <div class="card-heading">
-            <span class="card-badge card-badge-purple">◎</span>
             <div>
+              <p class="card-label">Classification</p>
               <h3>Latest Detection</h3>
-              <p class="card-meta">Most recent AI classification snapshot.</p>
             </div>
           </div>
         </div>
         <div class="metric-list">
           <div class="metric-row">
-            <span>YOLO class</span>
-            <strong>{{ display_label(state.last_detected_class) if state.last_detected_class else "No detection yet" }}</strong>
+            <span>Detected class</span>
+            <strong class="value-mono">{{ display_label(state.last_detected_class) if state.last_detected_class else "No detection yet" }}</strong>
           </div>
           <div class="metric-row">
             <span>Final category</span>
-            <strong>{{ display_label(state.last_final_category) if state.last_final_category else "No category yet" }}</strong>
+            <strong class="value-mono">{{ display_label(state.last_final_category) if state.last_final_category else "No category yet" }}</strong>
           </div>
           <div class="metric-row">
             <span>Confidence</span>
-            <strong>
+            <strong class="value-mono">
               {% if state.last_confidence is not none %}
               {{ "%.2f"|format(state.last_confidence) }}
               {% else %}
@@ -77,31 +76,38 @@
         </div>
       </section>
 
-      {% if state.last_detected_class and state.last_detected_class|lower == "food_waste" %}
-      <section class="card warning-card card-wide">
+      <section class="card info-card capture-card">
         <div class="card-header">
           <div class="card-heading">
-            <span class="card-badge card-badge-warning">!</span>
             <div>
-              <h3>Food Waste Notice</h3>
-              <p class="card-meta">Latest classification indicates non-recyclable organic waste.</p>
+              <p class="card-label">Latest Capture</p>
+              <h3>Camera Preview</h3>
             </div>
           </div>
+          <div class="status-inline">
+            <span class="status-dot {% if latest_capture_url %}is-live{% endif %}"></span>
+            <span class="status-inline-label">{{ "Available" if latest_capture_url else "No image" }}</span>
+          </div>
         </div>
-        <p class="warning-text">
-          {{ state.last_warning or "Food waste detected. This item is not suitable for the recyclable compartments and was routed to Other." }}
-        </p>
+        {% if latest_capture_url %}
+        <a class="capture-frame" href="{{ latest_capture_url }}" target="_blank" rel="noopener">
+          <img src="{{ latest_capture_url }}" alt="Latest captured waste item image">
+        </a>
+        {% else %}
+        <div class="capture-empty">
+          <p class="empty-state">No capture image is available yet. The preview will appear after the automatic workflow stores a new image.</p>
+        </div>
+        {% endif %}
       </section>
-      {% endif %}
 
       <section class="card card-wide control-card">
         <div class="card-header">
           <div class="card-heading">
-            <span class="card-badge card-badge-green">▶</span>
             <div>
-              <h3>Automatic Mode Control</h3>
+              <p class="card-label">Automatic Mode</p>
+              <h3>Workflow Control</h3>
               <p class="card-meta">
-                Control the automatic sorting workflow. The system will detect, classify, and sort items automatically.
+                Start or stop the automatic sorting workflow. The system detects, classifies, and routes items automatically while running.
               </p>
             </div>
           </div>
@@ -121,10 +127,21 @@
             <span class="status-dot {% if state.automatic_mode %}is-live{% endif %}"></span>
             <div>
               <strong>{{ "Automatic mode is active" if state.automatic_mode else "Automatic mode is stopped" }}</strong>
-              <p class="card-meta">The workflow state is controlled through the local system state file.</p>
+              <p class="card-meta">The workflow state is controlled through the local system state file on the device.</p>
             </div>
           </div>
         </div>
+
+        {% if state.last_detected_class == "food_waste" %}
+        <div class="workflow-info-banner">
+          <div>
+            <h4>Food waste detected</h4>
+            <p>
+              {{ state.last_warning or "This item is not suitable for the recyclable compartments and was routed to Other." }}
+            </p>
+          </div>
+        </div>
+        {% endif %}
       </section>
     </main>
   </div>

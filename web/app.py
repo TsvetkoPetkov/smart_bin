@@ -4,7 +4,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from flask import Flask, redirect, render_template, url_for
+from flask import Flask, abort, redirect, render_template, send_from_directory, url_for
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SRC_DIR = PROJECT_ROOT / "src"
@@ -57,6 +57,8 @@ def create_app() -> Flask:
     config = load_config(PROJECT_ROOT / "configs" / "default.yaml")
     database_path = PROJECT_ROOT / config.get("database", {}).get("path", "data/smart_bin_stats.db")
     state_path = PROJECT_ROOT / config.get("system_state", {}).get("path", "data/system_state.json")
+    latest_capture_path = PROJECT_ROOT / config.get("camera", {}).get("capture_output_path", "data/captures/latest.jpg")
+    capture_directory = latest_capture_path.parent
 
     initialize_database(database_path)
     ensure_state_file(state_path)
@@ -73,7 +75,16 @@ def create_app() -> Flask:
     @app.route("/")
     def index():
         state = load_system_state(state_path)
-        return render_template("index.html", state=state, current_page="control")
+        latest_capture_url = None
+        if latest_capture_path.exists():
+            latest_capture_url = url_for("latest_capture_image")
+
+        return render_template(
+            "index.html",
+            state=state,
+            latest_capture_url=latest_capture_url,
+            current_page="control",
+        )
 
     @app.post("/control/start")
     def start_automatic_mode():
@@ -115,6 +126,12 @@ def create_app() -> Flask:
             chart_data=chart_data,
             current_page="dashboard",
         )
+
+    @app.route("/captures/latest")
+    def latest_capture_image():
+        if not latest_capture_path.exists():
+            abort(404)
+        return send_from_directory(capture_directory, latest_capture_path.name)
 
     return app
 

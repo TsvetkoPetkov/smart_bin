@@ -13,39 +13,39 @@
         <p class="eyebrow">Statistics Dashboard</p>
         <h2 class="page-title">Sorting Overview</h2>
         <p class="subtitle">
-          Local SQLite statistics for recent waste sorting events and category distribution.
+          Local SQLite statistics for recorded sorting events and category distribution.
         </p>
       </div>
-      <a class="button button-secondary" href="{{ url_for('index') }}">Back to Control Panel</a>
+      <a class="button button-secondary" href="{{ url_for('index') }}">Control Panel</a>
     </header>
 
     <main class="dashboard-layout">
       <section class="stats-grid stats-grid-four">
         <article class="card stat-card">
-          <span class="stat-label">Total Sorted Items</span>
-          <strong class="stat-value">{{ stats.total_items }}</strong>
-          <span class="stat-caption">All recorded events</span>
+          <span class="stat-label">Total sorted items</span>
+          <strong class="stat-value value-mono">{{ stats.total_items }}</strong>
+          <span class="stat-caption value-mono">All recorded events</span>
         </article>
         <article class="card stat-card">
-          <span class="stat-label">Successful Routes</span>
-          <strong class="stat-value">{{ stats.routed_successes }}</strong>
-          <span class="stat-caption">Completed sorting actions</span>
+          <span class="stat-label">Successful routes</span>
+          <strong class="stat-value value-mono">{{ stats.routed_successes }}</strong>
+          <span class="stat-caption value-mono">Completed sorting actions</span>
         </article>
         <article class="card stat-card">
-          <span class="stat-label">Average Confidence</span>
-          <strong class="stat-value">
+          <span class="stat-label">Average confidence</span>
+          <strong class="stat-value value-mono">
             {% if stats.average_confidence is not none %}
             {{ "%.2f"|format(stats.average_confidence) }}
             {% else %}
             N/A
             {% endif %}
           </strong>
-          <span class="stat-caption">Across detected events</span>
+          <span class="stat-caption value-mono">Across detected events</span>
         </article>
         <article class="card stat-card">
-          <span class="stat-label">Current Mode</span>
-          <strong class="stat-value">{{ "Active" if state.automatic_mode else "Stopped" }}</strong>
-          <span class="stat-caption">Based on local control state</span>
+          <span class="stat-label">Current mode</span>
+          <strong class="stat-value value-mono">{{ "Active" if state.automatic_mode else "Stopped" }}</strong>
+          <span class="stat-caption value-mono">From local control state</span>
         </article>
       </section>
 
@@ -53,10 +53,10 @@
         <section class="card">
           <div class="card-header">
             <div class="card-heading">
-              <span class="card-badge card-badge-blue">◔</span>
               <div>
+                <p class="card-label">Routed Categories</p>
                 <h3>Category Distribution</h3>
-                <p class="card-meta">Current distribution of routed waste categories.</p>
+                <p class="card-meta">Current distribution of recorded routing outcomes.</p>
               </div>
             </div>
           </div>
@@ -68,15 +68,15 @@
             <div class="progress-item">
               <div class="progress-header">
                 <span>{{ display_label(category) }}</span>
-                <strong>{{ count }}</strong>
+                <strong class="value-mono">{{ count }}</strong>
               </div>
               <div class="progress-track">
                 <div
-                  class="progress-bar"
+                  class="progress-bar category-{{ category }}"
                   style="width: {{ '%.2f'|format(stats.category_percentages[category]) }}%;"
                 ></div>
               </div>
-              <span class="progress-caption">
+              <span class="progress-caption value-mono">
                 {{ "%.1f"|format(stats.category_percentages[category]) }}%
               </span>
             </div>
@@ -87,10 +87,10 @@
         <section class="card">
           <div class="card-header">
             <div class="card-heading">
-              <span class="card-badge card-badge-green">∿</span>
               <div>
+                <p class="card-label">Counts</p>
                 <h3>Items by Category</h3>
-                <p class="card-meta">At-a-glance count summary for the current dataset.</p>
+                <p class="card-meta">At-a-glance totals for the recorded dataset.</p>
               </div>
             </div>
           </div>
@@ -102,9 +102,9 @@
             <div class="mini-stat-row">
               <span>{{ display_label(category) }}</span>
               <div class="mini-stat-bar-wrap">
-                <div class="mini-stat-bar" style="width: {{ '%.2f'|format(stats.category_percentages[category]) }}%;"></div>
+                <div class="mini-stat-bar category-{{ category }}" style="width: {{ '%.2f'|format(stats.category_percentages[category]) }}%;"></div>
               </div>
-              <strong>{{ count }}</strong>
+              <strong class="value-mono">{{ count }}</strong>
             </div>
             {% endfor %}
           </div>
@@ -114,10 +114,10 @@
       <section class="card">
         <div class="card-header">
           <div class="card-heading">
-            <span class="card-badge card-badge-purple">≣</span>
             <div>
+              <p class="card-label">Events</p>
               <h3>Recent Sorting Events</h3>
-              <p class="card-meta">Latest stored classification and routing results.</p>
+              <p class="card-meta">Latest stored classifications and routing results.</p>
             </div>
           </div>
         </div>
@@ -127,7 +127,7 @@
             <thead>
               <tr>
                 <th>Timestamp</th>
-                <th>YOLO Class</th>
+                <th>Detected Class</th>
                 <th>Final Category</th>
                 <th>Confidence</th>
                 <th>Routed</th>
@@ -136,12 +136,12 @@
             <tbody>
               {% for event in recent_events %}
               <tr>
-                <td>{{ format_timestamp(event.timestamp) }}</td>
+                <td class="value-mono">{{ format_timestamp(event.timestamp) }}</td>
                 <td>{{ display_label(event.raw_yolo_class) if event.raw_yolo_class else "N/A" }}</td>
                 <td>{{ display_label(event.final_category) }}</td>
                 <td>
                   {% if event.confidence is not none %}
-                  {{ "%.2f"|format(event.confidence) }}
+                  <span class="value-mono">{{ "%.2f"|format(event.confidence) }}</span>
                   {% else %}
                   N/A
                   {% endif %}
@@ -167,9 +167,9 @@
   <script>
     const categoryChartData = {{ chart_data|tojson }};
     const hasChartValues = categoryChartData.counts.some((value) => value > 0);
-    const chartTextColor = "#dbeafe";
-    const chartGridColor = "rgba(125, 146, 194, 0.16)";
-    const categoryColors = ["#3b82f6", "#22c55e", "#8b5cf6", "#f59e0b"];
+    const chartTextColor = "#4f5647";
+    const chartGridColor = "rgba(123, 118, 100, 0.18)";
+    const categoryColors = ["#c49d58", "#73889b", "#698f73", "#9b9486"];
 
     const doughnutCanvas = document.getElementById("categoryDoughnutChart");
     if (doughnutCanvas) {
@@ -181,9 +181,10 @@
             data: hasChartValues ? categoryChartData.counts : [1, 1, 1, 1],
             backgroundColor: hasChartValues
               ? categoryColors
-              : ["rgba(148, 163, 184, 0.28)", "rgba(148, 163, 184, 0.22)", "rgba(148, 163, 184, 0.18)", "rgba(148, 163, 184, 0.14)"],
-            borderWidth: 0,
-            hoverOffset: 6,
+              : ["rgba(155, 148, 134, 0.30)", "rgba(155, 148, 134, 0.24)", "rgba(155, 148, 134, 0.20)", "rgba(155, 148, 134, 0.16)"],
+            borderColor: "#f6f1e6",
+            borderWidth: 3,
+            hoverOffset: 2,
           }],
         },
         options: {
@@ -225,7 +226,7 @@
             label: "Items",
             data: categoryChartData.counts,
             backgroundColor: categoryColors,
-            borderRadius: 12,
+            borderRadius: 3,
             borderSkipped: false,
             maxBarThickness: 42,
           }],

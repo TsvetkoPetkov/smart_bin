@@ -11,45 +11,56 @@
   <div class="app-shell">
     <aside class="sidebar">
       <div class="brand-block">
-        <div class="brand-mark">♻</div>
-        <div>
+        <div class="brand-mark" aria-hidden="true">C</div>
+        <div class="brand-copy">
           <p class="brand-kicker">Smart Waste Sorting System</p>
           <h1 class="brand-title">Smart AI Bin</h1>
         </div>
       </div>
 
-      <nav class="sidebar-nav" aria-label="Primary">
-        <a class="nav-link {% if current_page == 'control' %}is-active{% endif %}" href="{{ url_for('index') }}">
-          <span class="nav-icon">⌂</span>
-          <span>Control Panel</span>
-        </a>
-        <a class="nav-link {% if current_page == 'dashboard' %}is-active{% endif %}" href="{{ url_for('dashboard') }}">
-          <span class="nav-icon">▣</span>
-          <span>Statistics Dashboard</span>
-        </a>
-        <a class="nav-link is-muted" href="#" aria-disabled="true">
-          <span class="nav-icon">☰</span>
-          <span>System Logs</span>
-        </a>
-        <a class="nav-link is-muted" href="#" aria-disabled="true">
-          <span class="nav-icon">ⓘ</span>
-          <span>About</span>
-        </a>
-      </nav>
+      <div class="sidebar-group">
+        <p class="sidebar-label">Workspace</p>
+        <nav class="sidebar-nav" aria-label="Primary">
+          <a class="nav-link {% if current_page == 'control' %}is-active{% endif %}" href="{{ url_for('index') }}">
+            <span class="nav-dot" aria-hidden="true"></span>
+            <span>Control Panel</span>
+          </a>
+          <a class="nav-link {% if current_page == 'dashboard' %}is-active{% endif %}" href="{{ url_for('dashboard') }}">
+            <span class="nav-dot" aria-hidden="true"></span>
+            <span>Statistics Dashboard</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="sidebar-group">
+        <p class="sidebar-label">More</p>
+        <div class="sidebar-nav">
+          <a class="nav-link is-muted is-placeholder" href="#" aria-disabled="true">
+            <span class="nav-dot" aria-hidden="true"></span>
+            <span>System Logs</span>
+            <span class="soon-tag">Soon</span>
+          </a>
+          <a class="nav-link is-muted is-placeholder" href="#" aria-disabled="true">
+            <span class="nav-dot" aria-hidden="true"></span>
+            <span>About</span>
+            <span class="soon-tag">Soon</span>
+          </a>
+        </div>
+      </div>
 
       <div class="sidebar-status">
         <p class="sidebar-status-title">System Snapshot</p>
         <div class="sidebar-status-row">
           <span>Mode</span>
-          <strong>{{ "Running" if sidebar_state.automatic_mode else "Stopped" }}</strong>
+          <strong class="value-mono">{{ "Running" if sidebar_state.automatic_mode else "Stopped" }}</strong>
         </div>
         <div class="sidebar-status-row">
           <span>Status</span>
-          <strong>{{ sidebar_state.status|default("stopped")|title }}</strong>
+          <strong class="value-mono">{{ sidebar_state.status|default("stopped")|title }}</strong>
         </div>
         <div class="sidebar-status-row">
           <span>Updated</span>
-          <strong>{{ format_timestamp(sidebar_state.last_updated) }}</strong>
+          <strong class="value-mono">{{ format_timestamp(sidebar_state.last_updated) }}</strong>
         </div>
       </div>
     </aside>
