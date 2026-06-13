@@ -1,4 +1,4 @@
-model_path: "models/smart_bin_v2.pt"
+model_path: "models/smart_bin_v3s.pt"
 confidence: 0.25
 device: "cpu"
 save_results: true
