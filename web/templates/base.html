@@ -35,10 +35,9 @@
       <div class="sidebar-group">
         <p class="sidebar-label">More</p>
         <div class="sidebar-nav">
-          <a class="nav-link is-muted is-placeholder" href="#" aria-disabled="true">
+          <a class="nav-link {% if current_page == 'logs' %}is-active{% endif %}" href="{{ url_for('logs') }}">
             <span class="nav-dot" aria-hidden="true"></span>
             <span>System Logs</span>
-            <span class="soon-tag">Soon</span>
           </a>
           <a class="nav-link is-muted is-placeholder" href="#" aria-disabled="true">
             <span class="nav-dot" aria-hidden="true"></span>

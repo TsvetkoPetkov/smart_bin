@@ -4,7 +4,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from flask import Flask, abort, redirect, render_template, send_from_directory, url_for
+from flask import Flask, abort, redirect, render_template, request, send_from_directory, url_for
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SRC_DIR = PROJECT_ROOT / "src"
@@ -13,6 +13,13 @@ if str(SRC_DIR) not in sys.path:
 
 from smart_bin.config import load_config
 from smart_bin.storage.stats_db import get_summary_stats, initialize_database, list_recent_events
+from smart_bin.storage.system_logs import (
+    get_system_log_counts,
+    initialize_log_storage,
+    list_system_logs,
+    normalize_log_level,
+    write_system_log,
+)
 from smart_bin.storage.system_state import ensure_state_file, load_system_state, update_system_state
 
 
@@ -61,7 +68,17 @@ def create_app() -> Flask:
     capture_directory = latest_capture_path.parent
 
     initialize_database(database_path)
+    initialize_log_storage(database_path)
     ensure_state_file(state_path)
+
+    def log_event(level: str, source: str, message: str) -> None:
+        write_system_log(
+            database_path,
+            timestamp=datetime.now().astimezone().isoformat(timespec="seconds"),
+            level=level,
+            source=source,
+            message=message,
+        )
 
     @app.context_processor
     def inject_navigation() -> dict:
@@ -89,23 +106,35 @@ def create_app() -> Flask:
     @app.post("/control/start")
     def start_automatic_mode():
         # TODO: Wire this state into the long-running automatic workflow loop.
-        update_system_state(
-            state_path,
-            automatic_mode=True,
-            status="running",
-            last_action="Automatic mode requested from web control panel",
-        )
+        try:
+            update_system_state(
+                state_path,
+                automatic_mode=True,
+                status="running",
+                last_action="Automatic mode requested from web control panel",
+            )
+        except Exception as error:
+            log_event("ERROR", "web", f"Failed to request automatic mode start: {error}")
+            raise
+
+        log_event("INFO", "web", "Start button requested automatic mode.")
         return redirect(url_for("index"))
 
     @app.post("/control/stop")
     def stop_automatic_mode():
         # TODO: Wire this state into the long-running automatic workflow loop.
-        update_system_state(
-            state_path,
-            automatic_mode=False,
-            status="stopped",
-            last_action="Automatic mode stop requested from web control panel",
-        )
+        try:
+            update_system_state(
+                state_path,
+                automatic_mode=False,
+                status="stopped",
+                last_action="Automatic mode stop requested from web control panel",
+            )
+        except Exception as error:
+            log_event("ERROR", "web", f"Failed to request automatic mode stop: {error}")
+            raise
+
+        log_event("INFO", "web", "Stop button requested automatic mode.")
         return redirect(url_for("index"))
 
     @app.route("/dashboard")
@@ -125,6 +154,21 @@ def create_app() -> Flask:
             state=state,
             chart_data=chart_data,
             current_page="dashboard",
+        )
+
+    @app.route("/logs")
+    def logs():
+        selected_level = normalize_log_level(request.args.get("level"))
+        log_rows = list_system_logs(database_path, level=selected_level, limit=100)
+        log_counts = get_system_log_counts(database_path)
+
+        return render_template(
+            "logs.html",
+            log_rows=log_rows,
+            log_counts=log_counts,
+            selected_level=selected_level,
+            selected_count=log_counts[selected_level] if selected_level else log_counts["ALL"],
+            current_page="logs",
         )
 
     @app.route("/captures/latest")

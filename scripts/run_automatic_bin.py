@@ -17,10 +17,11 @@ from smart_bin.detection.detector import TrashDetector
 from smart_bin.hardware.distance_sensor import DistanceSensor
 from smart_bin.hardware.servo_controller import ServoController
 from smart_bin.storage.stats_db import initialize_database, record_sorting_event
+from smart_bin.storage.system_logs import initialize_log_storage, write_system_log
 from smart_bin.storage.system_state import ensure_state_file, update_system_state
 
 
-def capture_image(camera_config: dict) -> Path:
+def capture_image(camera_config: dict, log_event=None) -> Path:
     """Capture a single image using rpicam-still and preserve it for later inspection."""
     latest_output_path = Path(camera_config["capture_output_path"])
     capture_dir = latest_output_path.parent
@@ -51,6 +52,8 @@ def capture_image(camera_config: dict) -> Path:
             shutil.copy2(output_path, latest_output_path)
     except OSError as error:
         print(f"Warning: failed to update latest capture image: {error}")
+        if log_event is not None:
+            log_event("WARNING", "camera", f"Failed to update latest capture image: {error}")
 
     return output_path
 
@@ -85,18 +88,49 @@ def main() -> None:
     state_path = PROJECT_ROOT / config.get("system_state", {}).get("path", "data/system_state.json")
 
     initialize_database(database_path)
+    initialize_log_storage(database_path)
     ensure_state_file(state_path)
 
-    sensor = DistanceSensor(
-        trigger_pin=sensor_config["trigger_pin"],
-        echo_pin=sensor_config["echo_pin"],
-        timeout_seconds=sensor_config.get("timeout_seconds", 0.03),
-    )
-    detector = TrashDetector(
-        model_path=config["model_path"],
-        confidence=config.get("confidence", 0.5),
-    )
-    controller = ServoController() if config.get("hardware_enabled", False) else None
+    def log_event(level: str, source: str, message: str) -> None:
+        write_system_log(
+            database_path,
+            timestamp=event_timestamp(),
+            level=level,
+            source=source,
+            message=message,
+        )
+
+    log_event("INFO", "system", "Configuration loaded.")
+    log_event("INFO", "storage", "SQLite database initialized.")
+
+    try:
+        sensor = DistanceSensor(
+            trigger_pin=sensor_config["trigger_pin"],
+            echo_pin=sensor_config["echo_pin"],
+            timeout_seconds=sensor_config.get("timeout_seconds", 0.03),
+        )
+    except Exception as error:
+        log_event("ERROR", "sensor", f"Distance sensor initialization failed: {error}")
+        raise
+    log_event("INFO", "sensor", "Distance sensor initialized.")
+
+    try:
+        detector = TrashDetector(
+            model_path=config["model_path"],
+            confidence=config.get("confidence", 0.5),
+        )
+    except Exception as error:
+        log_event("ERROR", "classifier", f"Model loading failed: {error}")
+        raise
+    log_event("INFO", "classifier", f"YOLO model loaded from {config['model_path']}.")
+
+    try:
+        controller = ServoController() if config.get("hardware_enabled", False) else None
+    except Exception as error:
+        log_event("ERROR", "actuator", f"Servo controller initialization failed: {error}")
+        raise
+    if controller is not None:
+        log_event("INFO", "actuator", "Servo controller initialized.")
 
     threshold_cm = float(sensor_config["trigger_distance_cm"])
     interval_seconds = float(sensor_config.get("measurement_interval_seconds", 0.2))
@@ -110,6 +144,7 @@ def main() -> None:
         status="running",
         last_action="Automatic workflow started",
     )
+    log_event("INFO", "system", "Automatic workflow started.")
     print("Waiting for object...")
 
     try:
@@ -118,6 +153,7 @@ def main() -> None:
                 distance_cm = sensor.get_distance_cm()
             except RuntimeError as error:
                 print(f"Sensor measurement error: {error}")
+                log_event("WARNING", "sensor", f"Sensor measurement error: {error}")
                 time.sleep(interval_seconds)
                 continue
 
@@ -126,6 +162,7 @@ def main() -> None:
                 continue
 
             print(f"Object detected at {distance_cm:.1f} cm")
+            log_event("INFO", "sensor", f"Object detected at {distance_cm:.1f} cm.")
             update_system_state(
                 state_path,
                 automatic_mode=True,
@@ -141,9 +178,10 @@ def main() -> None:
 
             print("Capturing image...")
             try:
-                image_path = capture_image(camera_config)
+                image_path = capture_image(camera_config, log_event=log_event)
             except (OSError, subprocess.SubprocessError) as error:
                 print(f"Capture failed: {error}")
+                log_event("ERROR", "camera", f"Image capture failed: {error}")
                 update_system_state(
                     state_path,
                     automatic_mode=True,
@@ -156,6 +194,7 @@ def main() -> None:
                 continue
 
             print(f"Using image for inference: {image_path}")
+            log_event("INFO", "camera", f"Image captured successfully: {image_path}")
             update_system_state(
                 state_path,
                 automatic_mode=True,
@@ -164,12 +203,21 @@ def main() -> None:
             )
 
             print("Running YOLO...")
-            detection = detector.predict_details(source=str(image_path), save=config.get("save_results", True))
+            try:
+                detection = detector.predict_details(source=str(image_path), save=config.get("save_results", True))
+            except Exception as error:
+                log_event("ERROR", "classifier", f"Inference failed: {error}")
+                raise
 
             if detection is not None:
                 final_category = str(detection["final_category"])
                 raw_class = str(detection["raw_class"])
                 confidence = float(detection["confidence"])
+                log_event(
+                    "INFO",
+                    "classifier",
+                    f"Detected {raw_class} with confidence {confidence:.2f}; final category {final_category}.",
+                )
                 warning_message = None
                 if raw_class.strip().lower() == "food_waste":
                     warning_message = (
@@ -188,6 +236,7 @@ def main() -> None:
                         item_drop_delay_seconds=item_drop_delay_seconds,
                     )
                     routed_successfully = True
+                    log_event("INFO", "actuator", f"Routing sequence completed for category {final_category}.")
                     update_system_state(
                         state_path,
                         automatic_mode=True,
@@ -198,18 +247,27 @@ def main() -> None:
                         last_warning=warning_message,
                         last_action=f"Sorted item to {final_category}",
                     )
+                except Exception as error:
+                    log_event("ERROR", "actuator", f"Routing sequence failed: {error}")
+                    raise
                 finally:
-                    record_sorting_event(
-                        database_path,
-                        timestamp=event_timestamp(),
-                        raw_yolo_class=raw_class,
-                        final_category=final_category,
-                        confidence=confidence,
-                        routed_successfully=routed_successfully,
-                        image_path=str(image_path),
-                    )
+                    try:
+                        record_sorting_event(
+                            database_path,
+                            timestamp=event_timestamp(),
+                            raw_yolo_class=raw_class,
+                            final_category=final_category,
+                            confidence=confidence,
+                            routed_successfully=routed_successfully,
+                            image_path=str(image_path),
+                        )
+                    except Exception as error:
+                        log_event("ERROR", "storage", f"Failed to write sorting event: {error}")
+                    else:
+                        log_event("INFO", "storage", "Sorting event written to SQLite.")
             else:
                 print("Final decision: no detection")
+                log_event("INFO", "classifier", "No object was detected in the captured image.")
                 update_system_state(
                     state_path,
                     automatic_mode=True,
@@ -227,6 +285,7 @@ def main() -> None:
             print("Waiting for object...")
     except KeyboardInterrupt:
         print("Stopping automatic smart bin loop.")
+        log_event("INFO", "system", "Automatic workflow stopped by keyboard interrupt.")
     finally:
         update_system_state(
             state_path,
@@ -237,6 +296,7 @@ def main() -> None:
         sensor.cleanup()
         if controller is not None:
             controller.safe_shutdown()
+        log_event("INFO", "system", "System shut down cleanly.")
 
 
 if __name__ == "__main__":

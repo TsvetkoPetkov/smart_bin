@@ -393,6 +393,21 @@ th,
   color: #756f62;
 }
 
+.log-pill-info {
+  background: #eef2e9;
+  color: #5b7054;
+}
+
+.log-pill-warning {
+  background: #fbf4e7;
+  color: #8a6738;
+}
+
+.log-pill-error {
+  background: #f7ebe7;
+  color: #8c5c55;
+}
+
 .button-row {
   display: flex;
   flex-wrap: wrap;
@@ -582,6 +597,51 @@ th,
   overflow-x: auto;
 }
 
+.logs-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 16px;
+}
+
+.filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  background: var(--bg-card);
+  color: var(--text-soft);
+  text-decoration: none;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 0.78rem;
+}
+
+.filter-chip.is-active {
+  background: var(--accent-primary-soft);
+  border-color: #b8c7ae;
+  color: #334030;
+}
+
+.logs-sort-note {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.logs-empty {
+  padding: 22px 0 6px;
+}
+
 table {
   width: 100%;
   border-collapse: collapse;
@@ -684,7 +744,8 @@ tbody tr:hover {
   }
 
   .hero,
-  .control-panel-row {
+  .control-panel-row,
+  .logs-toolbar {
     flex-direction: column;
     align-items: flex-start;
   }

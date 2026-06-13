@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+
+{% block title %}Smart AI Bin System Logs{% endblock %}
+
+{% block content %}
+  <div class="page-shell">
+    <header class="hero">
+      <div>
+        <p class="eyebrow">System Logs</p>
+        <h2 class="page-title">Event Log</h2>
+        <p class="subtitle">
+          Technical system events recorded by the device - startup, sensor, camera, detection, routing, storage, and web-control activity.
+        </p>
+      </div>
+      <a class="button button-secondary" href="{{ url_for('index') }}">Control Panel</a>
+    </header>
+
+    <main class="dashboard-layout">
+      <section class="card">
+        <div class="logs-toolbar">
+          <div class="filter-row">
+            <a class="filter-chip {% if not selected_level %}is-active{% endif %}" href="{{ url_for('logs') }}">
+              <span>All</span>
+              <span class="value-mono">{{ log_counts["ALL"] }}</span>
+            </a>
+            <a class="filter-chip {% if selected_level == 'INFO' %}is-active{% endif %}" href="{{ url_for('logs', level='INFO') }}">
+              <span>Info</span>
+              <span class="value-mono">{{ log_counts["INFO"] }}</span>
+            </a>
+            <a class="filter-chip {% if selected_level == 'WARNING' %}is-active{% endif %}" href="{{ url_for('logs', level='WARNING') }}">
+              <span>Warning</span>
+              <span class="value-mono">{{ log_counts["WARNING"] }}</span>
+            </a>
+            <a class="filter-chip {% if selected_level == 'ERROR' %}is-active{% endif %}" href="{{ url_for('logs', level='ERROR') }}">
+              <span>Error</span>
+              <span class="value-mono">{{ log_counts["ERROR"] }}</span>
+            </a>
+          </div>
+          <p class="logs-sort-note value-mono">Most recent first</p>
+        </div>
+
+        {% if log_rows %}
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Timestamp</th>
+                <th>Level</th>
+                <th>Source</th>
+                <th>Message</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for log_row in log_rows %}
+              <tr>
+                <td class="value-mono">{{ format_timestamp(log_row.timestamp) }}</td>
+                <td>
+                  <span class="table-pill log-pill-{{ log_row.level|lower }}">{{ log_row.level }}</span>
+                </td>
+                <td class="value-mono">{{ log_row.source }}</td>
+                <td>{{ log_row.message }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="logs-empty">
+          <p class="empty-state">No technical system events have been recorded yet.</p>
+        </div>
+        {% endif %}
+      </section>
+    </main>
+  </div>
+{% endblock %}
