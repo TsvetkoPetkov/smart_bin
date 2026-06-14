@@ -1,0 +1,247 @@
+{% extends "base.html" %}
+
+{% block title %}Smart AI Bin About{% endblock %}
+
+{% block content %}
+  <div class="page-shell">
+    <header class="hero">
+      <div>
+        <p class="eyebrow">About</p>
+        <h2 class="page-title">Smart AI Bin</h2>
+        <p class="subtitle">
+          An intelligent waste-sorting prototype designed to support separate waste collection and encourage environmentally responsible habits in public and educational buildings.
+        </p>
+      </div>
+      <a class="button button-secondary" href="{{ url_for('index') }}">Control Panel</a>
+    </header>
+
+    <main class="dashboard-layout about-layout">
+      <div class="about-grid about-grid-top">
+        <section class="card">
+          <div class="card-heading">
+            <div>
+              <p class="card-label">Overview</p>
+              <h3>What it does</h3>
+            </div>
+          </div>
+          <div class="about-copy">
+            <p>
+              The Smart AI Bin detects an item placed in the sorting bowl, captures an image with the Raspberry Pi Camera Module 3, classifies the waste with a custom YOLOv8s model, and routes the item to the correct physical compartment through a servo-controlled mechanism.
+            </p>
+            <p>
+              Each completed action is recorded locally in SQLite, while the Flask dashboard displays the latest system state, technical logs, and sorting statistics for monitoring and demonstration.
+            </p>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-heading">
+            <div>
+              <p class="card-label">Pipeline</p>
+              <h3>How it works</h3>
+            </div>
+          </div>
+          <div class="pipeline-list">
+            <div class="pipeline-item">
+              <div class="pipeline-step value-mono">1</div>
+              <div>
+                <strong>Detect</strong>
+                <p>The HC-SR04 ultrasonic sensor detects an item in the bowl.</p>
+              </div>
+            </div>
+            <div class="pipeline-item">
+              <div class="pipeline-step value-mono">2</div>
+              <div>
+                <strong>Capture</strong>
+                <p>The Raspberry Pi Camera Module 3 captures an image after the item stabilizes.</p>
+              </div>
+            </div>
+            <div class="pipeline-item">
+              <div class="pipeline-step value-mono">3</div>
+              <div>
+                <strong>Classify</strong>
+                <p>The YOLOv8s model predicts one of the supported waste classes with a confidence score.</p>
+              </div>
+            </div>
+            <div class="pipeline-item">
+              <div class="pipeline-step value-mono">4</div>
+              <div>
+                <strong>Route</strong>
+                <p>The servo-controlled mechanism directs the item to the selected compartment.</p>
+              </div>
+            </div>
+            <div class="pipeline-item">
+              <div class="pipeline-step value-mono">5</div>
+              <div>
+                <strong>Record</strong>
+                <p>The sorting result, confidence, timestamp, and routing result are stored and shown in the dashboard.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="about-grid about-grid-bottom">
+        <section class="card">
+          <div class="card-heading">
+            <div>
+              <p class="card-label">Streams</p>
+              <h3>Sorting categories</h3>
+            </div>
+          </div>
+          <div class="category-list">
+            <div class="category-row">
+              <div class="category-name-wrap">
+                <span class="category-swatch category-paper"></span>
+                <strong>Paper</strong>
+              </div>
+              <span class="value-mono">paper</span>
+            </div>
+            <div class="category-row">
+              <div class="category-name-wrap">
+                <span class="category-swatch category-plastic_metal"></span>
+                <strong>Plastic &amp; Metal</strong>
+              </div>
+              <span class="value-mono">plastic_metal</span>
+            </div>
+            <div class="category-row">
+              <div class="category-name-wrap">
+                <span class="category-swatch category-glass"></span>
+                <strong>Glass</strong>
+              </div>
+              <span class="value-mono">glass</span>
+            </div>
+            <div class="category-row">
+              <div class="category-name-wrap">
+                <span class="category-swatch category-other"></span>
+                <strong>Other</strong>
+              </div>
+              <span class="value-mono">other</span>
+            </div>
+          </div>
+          <div class="about-note">
+            <p>
+              Food waste is recognized as a special case for the dashboard warning and statistics, but it is physically routed to the Other compartment.
+            </p>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-heading">
+            <div>
+              <p class="card-label">Platform</p>
+              <h3>System</h3>
+            </div>
+          </div>
+          <div class="metric-list">
+            <div class="metric-row">
+              <span>Hardware</span>
+              <strong>Raspberry Pi 4 Model B</strong>
+            </div>
+            <div class="metric-row">
+              <span>Camera</span>
+              <strong>Raspberry Pi Camera Module 3</strong>
+            </div>
+            <div class="metric-row">
+              <span>Sensor</span>
+              <strong>HC-SR04 ultrasonic sensor</strong>
+            </div>
+            <div class="metric-row">
+              <span>Driver</span>
+              <strong>PCA9685 16-channel servo driver</strong>
+            </div>
+            <div class="metric-row">
+              <span>Actuators</span>
+              <strong>MG90S servo motors</strong>
+            </div>
+            <div class="metric-row">
+              <span>Mechanism</span>
+              <strong>Custom four-compartment physical sorting mechanism</strong>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="about-grid about-grid-bottom">
+        <section class="card">
+          <div class="card-heading">
+            <div>
+              <p class="card-label">Software</p>
+              <h3>Technologies</h3>
+            </div>
+          </div>
+          <div class="tag-list">
+            <span class="tech-tag">Python</span>
+            <span class="tech-tag">Ultralytics YOLOv8s</span>
+            <span class="tech-tag">Flask</span>
+            <span class="tech-tag">SQLite</span>
+            <span class="tech-tag">Chart.js</span>
+            <span class="tech-tag">YAML configuration</span>
+            <span class="tech-tag">Raspberry Pi OS</span>
+          </div>
+          <div class="about-copy">
+            <p>
+              The software stack combines computer vision, embedded control, lightweight storage, and a local web interface in a form suitable for Raspberry Pi deployment.
+            </p>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-heading">
+            <div>
+              <p class="card-label">Purpose</p>
+              <h3>Project goals</h3>
+            </div>
+          </div>
+          <div class="about-copy">
+            <p>
+              The project combines artificial intelligence, embedded systems, mechanical control, local web monitoring, and environmental sustainability.
+            </p>
+            <p>
+              Its purpose is not only automated sorting, but also encouraging correct waste-separation habits in public and educational environments.
+            </p>
+          </div>
+        </section>
+      </div>
+
+      <section class="card">
+        <div class="card-heading">
+          <div>
+            <p class="card-label">Project Facts</p>
+            <h3>Quick reference</h3>
+          </div>
+        </div>
+        <div class="facts-grid">
+          <div class="fact-item">
+            <span class="card-label">Project</span>
+            <strong class="value-mono">Smart AI Bin</strong>
+          </div>
+          <div class="fact-item">
+            <span class="card-label">Type</span>
+            <strong class="value-mono">Diploma prototype</strong>
+          </div>
+          <div class="fact-item">
+            <span class="card-label">Deployment</span>
+            <strong class="value-mono">Raspberry Pi</strong>
+          </div>
+          <div class="fact-item">
+            <span class="card-label">Interface</span>
+            <strong class="value-mono">Local Flask web application</strong>
+          </div>
+          <div class="fact-item">
+            <span class="card-label">Storage</span>
+            <strong class="value-mono">SQLite</strong>
+          </div>
+          <div class="fact-item">
+            <span class="card-label">Operation</span>
+            <strong class="value-mono">Local / offline-capable</strong>
+          </div>
+          <div class="fact-item">
+            <span class="card-label">Focus</span>
+            <strong class="value-mono">Sustainability and ecological habits</strong>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+{% endblock %}

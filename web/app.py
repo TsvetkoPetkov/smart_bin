@@ -171,6 +171,10 @@ def create_app() -> Flask:
             current_page="logs",
         )
 
+    @app.route("/about")
+    def about():
+        return render_template("about.html", current_page="about")
+
     @app.route("/captures/latest")
     def latest_capture_image():
         if not latest_capture_path.exists():

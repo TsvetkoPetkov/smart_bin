@@ -39,10 +39,9 @@
             <span class="nav-dot" aria-hidden="true"></span>
             <span>System Logs</span>
           </a>
-          <a class="nav-link is-muted is-placeholder" href="#" aria-disabled="true">
+          <a class="nav-link {% if current_page == 'about' %}is-active{% endif %}" href="{{ url_for('about') }}">
             <span class="nav-dot" aria-hidden="true"></span>
             <span>About</span>
-            <span class="soon-tag">Soon</span>
           </a>
         </div>
       </div>
