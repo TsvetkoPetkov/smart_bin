@@ -115,6 +115,21 @@
         <div class="card-header">
           <div class="card-heading">
             <div>
+              <p class="card-label">Activity</p>
+              <h3>Sorting Activity</h3>
+              <p class="card-meta">Items sorted during the last 7 days.</p>
+            </div>
+          </div>
+        </div>
+        <div class="chart-wrap chart-wrap-activity">
+          <canvas id="activityLineChart" aria-label="Sorting activity during the last 7 days"></canvas>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <div class="card-heading">
+            <div>
               <p class="card-label">Events</p>
               <h3>Recent Sorting Events</h3>
               <p class="card-meta">Latest stored classifications and routing results.</p>
@@ -166,6 +181,7 @@
   </div>
   <script>
     const categoryChartData = {{ chart_data|tojson }};
+    const activityChartData = {{ activity_chart_data|tojson }};
     const hasChartValues = categoryChartData.counts.some((value) => value > 0);
     const chartTextColor = "#4f5647";
     const chartGridColor = "rgba(123, 118, 100, 0.18)";
@@ -247,6 +263,65 @@
               ticks: {
                 color: chartTextColor,
                 precision: 0,
+              },
+              grid: {
+                color: chartGridColor,
+              },
+            },
+          },
+          plugins: {
+            legend: {
+              display: false,
+            },
+            tooltip: {
+              callbacks: {
+                label: function(context) {
+                  return `Items: ${context.raw}`;
+                },
+              },
+            },
+          },
+        },
+      });
+    }
+
+    const activityCanvas = document.getElementById("activityLineChart");
+    if (activityCanvas) {
+      new Chart(activityCanvas, {
+        type: "line",
+        data: {
+          labels: activityChartData.labels,
+          datasets: [{
+            data: activityChartData.counts,
+            borderColor: "#6a7f62",
+            backgroundColor: "#6a7f62",
+            tension: 0.22,
+            borderWidth: 2,
+            fill: false,
+            pointRadius: 4,
+            pointHoverRadius: 5,
+            pointBorderWidth: 2,
+            pointBackgroundColor: "#fffdf8",
+            pointBorderColor: "#6a7f62",
+          }],
+        },
+        options: {
+          maintainAspectRatio: false,
+          scales: {
+            x: {
+              ticks: {
+                color: chartTextColor,
+              },
+              grid: {
+                display: false,
+              },
+            },
+            y: {
+              beginAtZero: true,
+              ticks: {
+                color: chartTextColor,
+                precision: 0,
+                stepSize: 1,
               },
               grid: {
                 color: chartGridColor,

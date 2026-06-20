@@ -72,6 +72,13 @@ a {
   font-family: "Consolas", "Courier New", monospace;
 }
 
+.brand-mark img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
 .brand-kicker {
   margin: 0 0 4px;
   color: var(--text-muted);
@@ -538,6 +545,10 @@ th,
 
 .chart-wrap-bar {
   min-height: 250px;
+}
+
+.chart-wrap-activity {
+  min-height: 260px;
 }
 
 .progress-track,

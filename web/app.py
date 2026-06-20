@@ -12,7 +12,12 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 from smart_bin.config import load_config
-from smart_bin.storage.stats_db import get_summary_stats, initialize_database, list_recent_events
+from smart_bin.storage.stats_db import (
+    get_daily_activity,
+    get_summary_stats,
+    initialize_database,
+    list_recent_events,
+)
 from smart_bin.storage.system_logs import (
     get_system_log_counts,
     initialize_log_storage,
@@ -140,6 +145,7 @@ def create_app() -> Flask:
     @app.route("/dashboard")
     def dashboard():
         stats = get_summary_stats(database_path)
+        daily_activity = get_daily_activity(database_path, days=7)
         recent_events = list_recent_events(database_path, limit=12)
         state = load_system_state(state_path)
         chart_categories = ("paper", "plastic_metal", "glass", "other")
@@ -147,12 +153,17 @@ def create_app() -> Flask:
             "labels": [display_label(category) for category in chart_categories],
             "counts": [stats["category_counts"].get(category, 0) for category in chart_categories],
         }
+        activity_chart_data = {
+            "labels": [entry["date"] for entry in daily_activity],
+            "counts": [entry["count"] for entry in daily_activity],
+        }
         return render_template(
             "dashboard.html",
             stats=stats,
             recent_events=recent_events,
             state=state,
             chart_data=chart_data,
+            activity_chart_data=activity_chart_data,
             current_page="dashboard",
         )
 

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sqlite3
+from datetime import datetime, timedelta
 from pathlib import Path
 
 
@@ -143,3 +144,33 @@ def list_recent_events(db_path: str | Path, limit: int = 10) -> list[dict]:
         ).fetchall()
 
     return [dict(row) for row in rows]
+
+
+def get_daily_activity(db_path: str | Path, days: int = 7) -> list[dict[str, str | int]]:
+    """Return chronological daily sorting counts for the requested number of days."""
+    path = initialize_database(db_path)
+    today = datetime.now().astimezone().date()
+    date_window = [today - timedelta(days=offset) for offset in range(days - 1, -1, -1)]
+    counts_by_day = {day: 0 for day in date_window}
+
+    with sqlite3.connect(path) as connection:
+        rows = connection.execute("SELECT timestamp FROM sorting_events").fetchall()
+
+    for (timestamp_value,) in rows:
+        if not timestamp_value:
+            continue
+        try:
+            parsed_date = datetime.fromisoformat(str(timestamp_value)).date()
+        except ValueError:
+            continue
+
+        if parsed_date in counts_by_day:
+            counts_by_day[parsed_date] += 1
+
+    return [
+        {
+            "date": day.strftime("%d %b"),
+            "count": counts_by_day[day],
+        }
+        for day in date_window
+    ]
