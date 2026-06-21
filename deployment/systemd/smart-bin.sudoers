@@ -1,0 +1,6 @@
+# Validate the systemctl path on Raspberry Pi first:
+#   command -v systemctl
+# This template assumes the command resolves to /usr/bin/systemctl.
+#
+# Replace adminpi with the real web-app user only if different.
+adminpi ALL=(root) NOPASSWD: /usr/bin/systemctl start smart-bin.service, /usr/bin/systemctl stop smart-bin.service, /usr/bin/systemctl is-active smart-bin.service, /usr/bin/systemctl show smart-bin.service --property ActiveState --value

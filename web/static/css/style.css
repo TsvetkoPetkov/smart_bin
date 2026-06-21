@@ -443,6 +443,18 @@ th,
   border-color: #607357;
 }
 
+.button:disabled {
+  background: #d8d1c4;
+  border-color: #d8d1c4;
+  color: #7f796d;
+  cursor: not-allowed;
+}
+
+.button:disabled:hover {
+  background: #d8d1c4;
+  border-color: #d8d1c4;
+}
+
 .button-secondary {
   background: var(--bg-card);
   color: #1f2a1f;
@@ -515,6 +527,14 @@ th,
 
 .status-dot.is-live {
   background: var(--accent-primary);
+}
+
+.status-dot.is-pending {
+  background: #c49d58;
+}
+
+.status-dot.is-failed {
+  background: #a66a5e;
 }
 
 .stat-card {

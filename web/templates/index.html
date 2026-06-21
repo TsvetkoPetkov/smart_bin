@@ -25,14 +25,14 @@
             </div>
           </div>
           <div class="status-inline">
-            <span class="status-dot {% if state.status in ('running', 'processing', 'capturing') %}is-live{% endif %}"></span>
-            <span class="status-inline-label value-mono">{{ state.status|default('stopped')|upper }}</span>
+            <span class="status-dot {{ service_view.dot_class }}"></span>
+            <span class="status-inline-label value-mono">{{ service_view.label|upper }}</span>
           </div>
         </div>
         <div class="metric-list">
           <div class="metric-row">
             <span>Automatic mode</span>
-            <strong class="value-mono">{{ "Running" if state.automatic_mode else "Stopped" }}</strong>
+            <strong class="value-mono">{{ service_view.mode_label }}</strong>
           </div>
           <div class="metric-row">
             <span>Last action</span>
@@ -116,18 +116,18 @@
         <div class="control-panel-row">
           <div class="button-row">
             <form action="{{ url_for('start_automatic_mode') }}" method="post">
-              <button class="button" type="submit">Start Automatic Mode</button>
+              <button class="button" type="submit" {% if not service_view.can_start %}disabled{% endif %}>Start Automatic Mode</button>
             </form>
             <form action="{{ url_for('stop_automatic_mode') }}" method="post">
-              <button class="button button-danger" type="submit">Stop Automatic Mode</button>
+              <button class="button button-danger" type="submit" {% if not service_view.can_stop %}disabled{% endif %}>Stop Automatic Mode</button>
             </form>
           </div>
 
           <div class="control-note">
-            <span class="status-dot {% if state.automatic_mode %}is-live{% endif %}"></span>
+            <span class="status-dot {{ service_view.dot_class }}"></span>
             <div>
-              <strong>{{ "Automatic mode is active" if state.automatic_mode else "Automatic mode is stopped" }}</strong>
-              <p class="card-meta">The workflow state is controlled through the local system state file on the device.</p>
+              <strong>{{ service_view.note_title }}</strong>
+              <p class="card-meta">{{ service_view.note_message }}</p>
             </div>
           </div>
         </div>

@@ -52,11 +52,11 @@
         <p class="sidebar-status-title">System Snapshot</p>
         <div class="sidebar-status-row">
           <span>Mode</span>
-          <strong class="value-mono">{{ "Running" if sidebar_state.automatic_mode else "Stopped" }}</strong>
+          <strong class="value-mono">{{ sidebar_service.mode_label }}</strong>
         </div>
         <div class="sidebar-status-row">
           <span>Status</span>
-          <strong class="value-mono">{{ sidebar_state.status|default("stopped")|title }}</strong>
+          <strong class="value-mono">{{ sidebar_service.label }}</strong>
         </div>
         <div class="sidebar-status-row">
           <span>Updated</span>

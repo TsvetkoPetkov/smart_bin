@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import sys
+import time
 from datetime import datetime
 from pathlib import Path
 
-from flask import Flask, abort, redirect, render_template, request, send_from_directory, url_for
+from flask import Flask, abort, g, redirect, render_template, request, send_from_directory, url_for
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SRC_DIR = PROJECT_ROOT / "src"
@@ -12,6 +13,12 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 from smart_bin.config import load_config
+from smart_bin.control.service_manager import (
+    SERVICE_NAME,
+    get_service_status,
+    start_service,
+    stop_service,
+)
 from smart_bin.storage.stats_db import (
     get_daily_activity,
     get_summary_stats,
@@ -34,6 +41,57 @@ DISPLAY_CATEGORY_LABELS = {
     "glass": "Glass",
     "other": "Other",
     "food_waste": "Food waste",
+}
+
+SERVICE_STATUS_COPY = {
+    "active": {
+        "label": "Running",
+        "mode_label": "Running",
+        "note_title": "Automatic mode is active",
+        "note_message": f"The real {SERVICE_NAME} service is currently running.",
+        "dot_class": "is-live",
+        "state_status": "running",
+    },
+    "activating": {
+        "label": "Starting",
+        "mode_label": "Starting",
+        "note_title": "Automatic mode is starting",
+        "note_message": f"The real {SERVICE_NAME} service is starting.",
+        "dot_class": "is-pending",
+        "state_status": "starting",
+    },
+    "inactive": {
+        "label": "Stopped",
+        "mode_label": "Stopped",
+        "note_title": "Automatic mode is stopped",
+        "note_message": f"The real {SERVICE_NAME} service is currently inactive.",
+        "dot_class": "",
+        "state_status": "stopped",
+    },
+    "deactivating": {
+        "label": "Stopping",
+        "mode_label": "Stopping",
+        "note_title": "Automatic mode is stopping",
+        "note_message": f"The real {SERVICE_NAME} service is stopping.",
+        "dot_class": "is-pending",
+        "state_status": "stopping",
+    },
+    "failed": {
+        "label": "Failed",
+        "mode_label": "Failed",
+        "note_title": "Automatic mode failed",
+        "note_message": f"The real {SERVICE_NAME} service is in a failed state.",
+        "dot_class": "is-failed",
+        "state_status": "failed",
+    },
+    "unknown": {
+        "label": "Unavailable",
+        "mode_label": "Unavailable",
+        "note_title": "Automatic mode is unavailable",
+        "note_message": "The dashboard could not confirm the systemd service state on this host.",
+        "dot_class": "",
+        "state_status": "unknown",
+    },
 }
 
 
@@ -59,6 +117,33 @@ def format_timestamp(value: str | None) -> str:
     return parsed.strftime("%d %b %Y, %H:%M:%S")
 
 
+def describe_service_status(status_code: str, detail: str = "") -> dict:
+    """Convert a raw systemd state into UI-safe labels and button rules."""
+    normalized = status_code if status_code in SERVICE_STATUS_COPY else "unknown"
+    copy = SERVICE_STATUS_COPY[normalized]
+    can_start = normalized in {"inactive", "failed"}
+    can_stop = normalized in {"active", "activating", "failed"}
+
+    note_message = copy["note_message"]
+    if normalized == "unknown" and detail:
+        note_message = f"{note_message} Detail: {detail}"
+    elif normalized == "failed" and detail:
+        note_message = f"{note_message} Detail: {detail}"
+
+    return {
+        "code": normalized,
+        "label": copy["label"],
+        "mode_label": copy["mode_label"],
+        "note_title": copy["note_title"],
+        "note_message": note_message,
+        "dot_class": copy["dot_class"],
+        "state_status": copy["state_status"],
+        "is_running": normalized in {"active", "activating"},
+        "can_start": can_start,
+        "can_stop": can_stop,
+    }
+
+
 def create_app() -> Flask:
     app = Flask(
         __name__,
@@ -77,69 +162,114 @@ def create_app() -> Flask:
     ensure_state_file(state_path)
 
     def log_event(level: str, source: str, message: str) -> None:
-        write_system_log(
-            database_path,
-            timestamp=datetime.now().astimezone().isoformat(timespec="seconds"),
-            level=level,
-            source=source,
-            message=message,
-        )
+        try:
+            write_system_log(
+                database_path,
+                timestamp=datetime.now().astimezone().isoformat(timespec="seconds"),
+                level=level,
+                source=source,
+                message=message,
+            )
+        except Exception as error:
+            print(f"Failed to write system log entry: {error}", file=sys.stderr)
+
+    def sync_reflected_state(service_view: dict, last_action: str) -> None:
+        try:
+            update_system_state(
+                state_path,
+                automatic_mode=service_view["is_running"],
+                status=service_view["state_status"],
+                last_action=last_action,
+            )
+        except Exception as error:
+            log_event("ERROR", "web", f"Failed to reflect service state in system_state.json: {error}")
+
+    @app.before_request
+    def load_request_state() -> None:
+        g.sidebar_state = load_system_state(state_path)
+        service_result = get_service_status()
+        g.service_result = service_result
+        g.service_view = describe_service_status(service_result.status, service_result.message)
 
     @app.context_processor
     def inject_navigation() -> dict:
-        state = load_system_state(state_path)
         return {
-            "sidebar_state": state,
+            "sidebar_state": g.sidebar_state,
+            "sidebar_service": g.service_view,
             "display_label": display_label,
             "format_timestamp": format_timestamp,
         }
 
     @app.route("/")
     def index():
-        state = load_system_state(state_path)
         latest_capture_url = None
         if latest_capture_path.exists():
             latest_capture_url = url_for("latest_capture_image")
 
         return render_template(
             "index.html",
-            state=state,
+            state=g.sidebar_state,
+            service_view=g.service_view,
             latest_capture_url=latest_capture_url,
             current_page="control",
         )
 
     @app.post("/control/start")
     def start_automatic_mode():
-        # TODO: Wire this state into the long-running automatic workflow loop.
-        try:
-            update_system_state(
-                state_path,
-                automatic_mode=True,
-                status="running",
-                last_action="Automatic mode requested from web control panel",
-            )
-        except Exception as error:
-            log_event("ERROR", "web", f"Failed to request automatic mode start: {error}")
-            raise
+        current_status = get_service_status()
+        current_view = describe_service_status(current_status.status, current_status.message)
 
-        log_event("INFO", "web", "Start button requested automatic mode.")
+        if current_view["code"] in {"active", "activating"}:
+            last_action = f"{SERVICE_NAME} is already {current_view['label'].lower()}."
+            sync_reflected_state(current_view, last_action)
+            log_event("INFO", "web", f"Start request ignored because {SERVICE_NAME} is already {current_view['code']}.")
+            return redirect(url_for("index"))
+
+        command_result = start_service()
+        time.sleep(1.0)
+        service_status = get_service_status()
+        service_view = describe_service_status(service_status.status, service_status.message)
+
+        if command_result.success and service_view["code"] in {"active", "activating"}:
+            last_action = f"{SERVICE_NAME} start requested successfully."
+            log_event("INFO", "web", f"Start request for {SERVICE_NAME} completed; service is {service_view['code']}.")
+        else:
+            last_action = f"Automatic mode start failed: {command_result.message}"
+            log_event("ERROR", "web", f"Failed to start {SERVICE_NAME}: {command_result.message}")
+
+        sync_reflected_state(service_view, last_action)
         return redirect(url_for("index"))
 
     @app.post("/control/stop")
     def stop_automatic_mode():
-        # TODO: Wire this state into the long-running automatic workflow loop.
-        try:
-            update_system_state(
-                state_path,
-                automatic_mode=False,
-                status="stopped",
-                last_action="Automatic mode stop requested from web control panel",
-            )
-        except Exception as error:
-            log_event("ERROR", "web", f"Failed to request automatic mode stop: {error}")
-            raise
+        current_status = get_service_status()
+        current_view = describe_service_status(current_status.status, current_status.message)
 
-        log_event("INFO", "web", "Stop button requested automatic mode.")
+        if current_view["code"] == "inactive":
+            last_action = f"{SERVICE_NAME} is already stopped."
+            sync_reflected_state(current_view, last_action)
+            log_event("INFO", "web", f"Stop request ignored because {SERVICE_NAME} is already inactive.")
+            return redirect(url_for("index"))
+
+        if current_view["code"] == "deactivating":
+            last_action = f"{SERVICE_NAME} is already stopping."
+            sync_reflected_state(current_view, last_action)
+            log_event("INFO", "web", f"Stop request ignored because {SERVICE_NAME} is already deactivating.")
+            return redirect(url_for("index"))
+
+        command_result = stop_service()
+        time.sleep(1.0)
+        service_status = get_service_status()
+        service_view = describe_service_status(service_status.status, service_status.message)
+
+        if command_result.success and service_view["code"] in {"inactive", "deactivating"}:
+            last_action = f"{SERVICE_NAME} stop requested successfully."
+            log_event("INFO", "web", f"Stop request for {SERVICE_NAME} completed; service is {service_view['code']}.")
+        else:
+            last_action = f"Automatic mode stop failed: {command_result.message}"
+            log_event("ERROR", "web", f"Failed to stop {SERVICE_NAME}: {command_result.message}")
+
+        sync_reflected_state(service_view, last_action)
         return redirect(url_for("index"))
 
     @app.route("/dashboard")
@@ -147,7 +277,6 @@ def create_app() -> Flask:
         stats = get_summary_stats(database_path)
         daily_activity = get_daily_activity(database_path, days=7)
         recent_events = list_recent_events(database_path, limit=12)
-        state = load_system_state(state_path)
         chart_categories = ("paper", "plastic_metal", "glass", "other")
         chart_data = {
             "labels": [display_label(category) for category in chart_categories],
@@ -161,7 +290,8 @@ def create_app() -> Flask:
             "dashboard.html",
             stats=stats,
             recent_events=recent_events,
-            state=state,
+            state=g.sidebar_state,
+            service_view=g.service_view,
             chart_data=chart_data,
             activity_chart_data=activity_chart_data,
             current_page="dashboard",

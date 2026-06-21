@@ -44,8 +44,8 @@
         </article>
         <article class="card stat-card">
           <span class="stat-label">Current mode</span>
-          <strong class="stat-value value-mono">{{ "Active" if state.automatic_mode else "Stopped" }}</strong>
-          <span class="stat-caption value-mono">From local control state</span>
+          <strong class="stat-value value-mono">{{ service_view.label }}</strong>
+          <span class="stat-caption value-mono">From real systemd service state</span>
         </article>
       </section>
 
