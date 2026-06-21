@@ -111,6 +111,14 @@ The service does **not** enable automatic startup on boot by default.
    sudo chmod 440 /etc/sudoers.d/smart-bin
    ```
 
+4. Confirm validation succeeds:
+
+   Expected result:
+
+   ```bash
+   /etc/sudoers.d/smart-bin: parsed OK
+   ```
+
 ## Runtime commands
 
 - Start:
@@ -135,6 +143,7 @@ The service does **not** enable automatic startup on boot by default.
 
   ```bash
   sudo systemctl status smart-bin.service
+  sudo systemctl is-active smart-bin.service
   ```
 
 - View logs:
@@ -143,6 +152,47 @@ The service does **not** enable automatic startup on boot by default.
   sudo journalctl -u smart-bin.service -f
   sudo journalctl -u smart-bin.service -n 100
   ```
+
+## Verified Raspberry Pi test results
+
+The following checks were verified successfully on the target Raspberry Pi deployment:
+
+- `command -v systemctl` returned `/usr/bin/systemctl`
+- the service file was installed at `/etc/systemd/system/smart-bin.service`
+- `sudo systemctl daemon-reload` completed successfully
+- the sudoers file was installed at `/etc/sudoers.d/smart-bin`
+- `sudo visudo -cf /etc/sudoers.d/smart-bin` returned:
+
+  ```bash
+  /etc/sudoers.d/smart-bin: parsed OK
+  ```
+
+- `sudo systemctl start smart-bin.service` started the service successfully
+- `systemctl is-active smart-bin.service` reported `active`
+- the service used the expected virtual-environment Python:
+  `/home/adminpi/binsorter-env/bin/python`
+- exactly one `run_automatic_bin.py` process was present while the service was active
+- Ultralytics initialized correctly using:
+  `/home/adminpi/smart_bin/Ultralytics`
+- the automatic process reached:
+
+  ```text
+  Waiting for object...
+  ```
+
+- `sudo systemctl stop smart-bin.service` stopped the process cleanly
+- `systemctl is-active smart-bin.service` reported `inactive`
+- no `run_automatic_bin.py` process remained after stopping
+- the service remained disabled on boot, as intended
+
+During integrated hardware testing, the following components also worked correctly while started through `smart-bin.service`:
+
+- HC-SR04 detection
+- camera capture
+- YOLO classification
+- servo routing
+- dashboard state update
+- SQLite statistics and technical logging
 
 ## Disable and remove the service
 
